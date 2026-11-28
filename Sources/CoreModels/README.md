@@ -90,15 +90,6 @@ language every other module speaks.
 
 ## Invariants
 
-- New installations prepare `SyncSetupFeatureFlag` before profile bootstrap.
-  iCloud Sync stays off until the onboarding choice; Enable iCloud Sync is the primary
-  action, and Not now persists an opt-out. Pending choices survive restart.
-  Existing profile installations and explicit sync settings retain their behavior.
-  On installations shown the choice, declining also keeps non-Trakt tracker
-  sign-ins device-local instead of adopting or publishing iCloud Keychain items.
-  Existing installations retain their historical tracker sign-in policy.
-  An unreadable installation blocks app startup with Retry, rather than guessing
-  whether consent is needed. No preference is changed until classification succeeds.
 - **No SwiftUI / AVKit / UIKit imports.** This module compiles on Linux so
   pure-logic tests can run there. UI lives in `CoreUI` and feature modules.
 - **Never hold secrets.** Tokens are owned by `FeatureAuth` (Keychain). Types
@@ -175,31 +166,6 @@ Audio keeps the selected track's carrier codec, spatial format, and channel
 layout together. Stereo codecs remain in detailed format information rather
 than adding headline badges. Video codecs remain separate version/diagnostic
 facts; these badges describe source metadata, not the active output format.
-
-`RuntimeFeatureFlags.buildDefault` is the shared application rollout selection.
-Debug and Release builds share `productionDefault`, with WeTrakr enabled,
-including TestFlight and App Store builds.
-
-The watch-mutation outbox retains WeTrakr completion keys and applied results
-per viewing session. The existing live-session origin/server-user guard supplies
-the boundary shared by checkpoints and final stop, while retries retain the
-first completion timestamp. Ending that session allows a new rewatch key; there
-is no day-wide WeTrakr suppression. Older outboxes without these fields remain
-readable and retain their original retry-key derivation.
-
-Failed server targets in the watch outbox have independent persisted retry
-deadlines: 30 seconds initially, doubling to a 15-minute maximum, or longer when
-the server explicitly requests it. Both app shells arm one cancellation-safe wake
-for pending work, retry when connectivity returns, and resume delivery on foreground
-or profile admission. Automatic attempts require the active authorized profile and
-a connected network; suspension or force-quit cannot guarantee background delivery.
-The durable queue resumes on the next launch. Empty queues and live-session-only
-targets do not poll. Tracker/expansion work without a target deadline is paced at
-30 seconds. Coalescing preserves the cooldown while keeping
-the latest desired state, and relaunching cannot reset it. Successful destinations
-and tracker mirrors are not held behind a failed server. Cancellation is not a
-server failure, and authorization is still checked before any retry. Legacy
-outboxes without retry metadata remain readable and immediately eligible.
 
 | Concept | Entry point |
 | --- | --- |

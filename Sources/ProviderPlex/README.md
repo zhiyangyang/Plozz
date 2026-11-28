@@ -88,49 +88,8 @@ resume and played writes preserve ordering across provider reconstruction;
 start-over clears the local offset and completion marks the extra itself watched.
 Newer server progress still wins. Server-report failures remain errors even when
 local persistence succeeds. Extras never propagate inherited parent identities
-or tracker scrobbles; trailers remain excluded from Continue Watching. This does
-not synchronize extra progress to other devices.
-
-## Live TV tuning
-
-Plex DVR tuning uses the lineup's native channel `id`, never its display number
-(`vcn`). Channels without display numbers remain playable. Native IDs are
-validated as a single path component; invalid IDs do not fall back to another
-channel or tuner.
-
-Tune responses may wrap `MediaGrabOperation` in `MediaSubscription`.
-Playback parsing follows that envelope but excludes its `Timeline` and
-`AlsoAiring` guide metadata: those records must not select a stream or change
-the owned session's cleanup identity.
-
-Live TV uses the native HLS player. Only known, native-compatible source codecs
-enable Plex's `directPlay` flag; MPEG-2, incompatible audio, and unknown codec
-metadata request H.264/AAC compatibility conversion. The decision and start
-requests share that profile and viewer identity. Compatible H.264/HEVC channels
-retain direct playback.
-
-Failed tune requests use the consent-gated playback diagnostics sink under
-`plexLiveTune`. Evidence retains HTTP status, numeric Plex failure status,
-response format, and bounded transport error codes, never server messages,
-channel identifiers, URLs, credentials, or response bodies. Cancellation and
-successful tunes do not emit failure events. Existing owned-session cleanup
-and no-speculative-retry behavior remain unchanged.
-
-## Format badges
-
-Detail and version badges preserve the same source's Dolby Vision compatibility
-and HDR10+ hints together. A base compatibility ID of 1 does not downgrade
-confirmed HDR10+ to HDR10. HLG/SDR/none compatibility remains authoritative;
-profile 8 alone and false DoVi flags do not establish an HDR10 base layer.
-Selected audio profile/title hints use the shared normalization, including
-E-AC-3 JOC, without changing playback negotiation or adding metadata requests.
-
-## Playback chapters
-
-Playback detail requests opt into `includeChapters=1` and carry the server's
-item-level chapter starts, titles, and optional images in `PlaybackRequest`.
-Millisecond offsets become seconds; missing and invalid starts are omitted.
-Ordinary browsing requests do not add this chapter query.
+and remain excluded from Continue Watching. This does not synchronize extra
+progress to other devices.
 
 ## Episode identity and order
 
@@ -428,9 +387,8 @@ are separate from Plex's playback history: neither a local checkmark nor a
 successful timeline response proves that a history entry was recorded.
 
 Direct files also own a reporting identity but do not acquire a transcoder
-session or receive transcoder ping/stop calls. Callers without a playback identity,
-including the current music reporter, still omit the optional header rather than
-inventing or borrowing one. Live TV retains its separate lease-owned reporting.
+session or receive transcoder ping/stop calls. Callers without a playback identity
+still omit the optional header rather than inventing or borrowing one.
 
 The [PMS timeline specification](https://github.com/LukasParke/plex-api-spec/blob/0a34b2513263f433756d98b5c6d12f984c7efa33/plex-api-spec.yaml#L1204-L1208)
 defines the header as unique per client playback session.

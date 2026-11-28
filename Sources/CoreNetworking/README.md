@@ -18,9 +18,8 @@ and every provider/feature that talks to a remote server.
   integrations remain independent; missing an opt-in costs a duplicate read,
   not a suppressed action. This policy is independent of address retry.
   Mutations, requests that disable address retry, and requests requiring their
-  own delivery evidence are never shared. This includes Plex write/session GETs
-  and Last.fm/Simkl challenge creation and consumption. Each caller retains its
-  own error mapping and diagnostics.
+  own delivery evidence are never shared. This includes Plex write/session GETs.
+  Each caller retains its own error mapping and diagnostics.
   Reads used to authorize writes also need their own transfer: Jellyfin/Emby
   item detail and Plex metadata stay independent so stale-reset checks cannot
   join a response captured before newer playback. A bodyless GET is not enough

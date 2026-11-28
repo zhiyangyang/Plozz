@@ -38,8 +38,7 @@ into name sorting. This applies to library, collection, playlist, and Home feeds
   request and device profile. Null/omitted limits cause unnecessary conversion
   on Emby 4.10.2.0, even for compatible low-bitrate originals. This does not restore
   the old 120 Mbps client cap. User-selected lower qualities retain their exact
-  limits. Server/user policy, codec compatibility, Live TV and music negotiation
-  remain independent.
+  limits. Server/user policy and codec compatibility remain independent.
   If Emby copies the unlimited ceiling into a required conversion's video target,
   bound that saturated target to the original video bitrate (or container bitrate
   when the video rate is unavailable). Preserve smaller server targets and all

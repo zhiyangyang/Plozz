@@ -64,45 +64,17 @@ An explicit source switch retires any opening retry retained during a cached
 outage, so a later language refresh cannot restore the original automatic choice.
 
 Changing the app language refreshes retained detail models in place. Old work is
-cancelled and fenced, native metadata is restored before gap filling, and season
-loads remain usable. This preserves navigation and native server text; it does
-not translate a server's existing English synopsis. Language-aware external
-metadata and snapshots cannot reuse another language's text.
-Applicable TMDb, TheTVDB and Wikipedia translations are tried before
-English/original text fills remaining gaps. Wikipedia biographies follow the
-matched person's language link without weakening namesake checks; existing
-server biographies remain authoritative.
-Existing discovery-feed titles and descriptions may be replaced by localized
-external metadata; the original feed remains the fallback. Known externally
-attributed share text gets the same per-view refresh without rewriting shared
-catalog records. Native, NFO, filename and unknown-provenance text stays protected.
-Home discovery requests and persisted hero selections include regional/script
-language identity, so switching languages triggers curation on both platforms.
-Interrupted season requests restart without requiring a selection change.
-Account/language-scoped snapshots race opening hydration and can fill sparse
-seeds during transient outages. They never mask rejected authorization or a
-conflicting source identity.
+cancelled and fenced, native metadata is restored, and season loads remain
+usable. A server's existing synopsis is shown as the server supplied it; there
+is no external metadata translation layer. Native, NFO, filename and
+unknown-provenance text stays protected. Language changes update app copy and
+native provider text without reusing another language's cached text.
 
 `ContinueWatchingDetailsInteractionTests` compares actual mobile Search and
 Continue Watching navigation using French native series metadata and a stale
 episode card for both Jellyfin and Plex. Its expected page uses the series
 synopsis and current provider resume episode. The shared-model regression also
 compares multiple source accounts with different provider-local IDs.
-
-`LiveDetailConsistencyTests` is an opt-in, read-only production-provider matrix
-for Jellyfin, Plex and Emby. It compares Search, library and episode-derived
-details, current resume, explicit child navigation, and retained language reloads.
-Bounded catalog samples additionally compare several movies, shows and episodes
-across up to two libraries per media type, including season rosters and unchanged
-watch state. Each provider sample must cover at least three movies, two shows and
-four episodes; an unavailable or undersized sample fails rather than silently
-claiming broader coverage.
-A combined Jellyfin/Plex case passes a real merged episode through runtime
-preselection before opening its parent and changing sources. Public TMDb checks
-cover French episode metadata, language-isolated cache reuse, and English release
-aliases resolved into French metadata. Opt-in TheTVDB and Wikipedia checks compare
-actual English, French and German descriptions and biographies. These are live model checks, not rendered
-navigation or physical-device playback evidence.
 
 The tests reuse the [live Home broker contract](home-rows-and-loading.md#opt-in-live-data-row-verification)
 and read-only HTTP guard through `LiveHomeReadOnlyAccount`, including production
