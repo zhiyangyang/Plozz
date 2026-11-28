@@ -631,12 +631,12 @@ on the source rows and in section diagnostics, not over usable retained cards.
 Successful empty responses still remove old content. Live global-row readiness
 is scoped to the viewer's library intent; it does not relax cold-launch snapshot
 freshness or carry across changed choices.
-Replacing an account/profile-scoped Home model on either
-platform permanently invalidates it before creating the next one. Late results
+Replacing an account/profile-scoped Home model permanently invalidates it
+before creating the next one. Late results
 and queued reloads from that retired model cannot publish or restart work; do
 not rely on `deinit` while an outstanding load retains its model. Retirement
-cancels Upcoming without clearing observed rows: SwiftUI may be constructing
-the replacement tabs. A scope change within a still-live feed resets it normally.
+cancels pending work without clearing observed rows: SwiftUI may be constructing
+the replacement page. A scope change within a still-live feed resets it normally.
 
 Identity verification does not imply a membership change. `IdentityIndex` compares
 completed account rebuilds on its own actor and keeps its cached snapshot when
