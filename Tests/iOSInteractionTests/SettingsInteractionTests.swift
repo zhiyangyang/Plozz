@@ -1198,8 +1198,8 @@ final class SettingsInteractionTests: XCTestCase {
             XCTAssertTrue(categoryButton("Language").staticTexts["Language"].exists,
                           "The native menu must include the setting's label, not only its current language.")
             capture("settings-language-\(arguments.joined())")
-            XCTAssertFalse(button("Customize Home").exists)
-            XCTAssertFalse(button("Detail Page").exists)
+            XCTAssertFalse(button("Home").exists)
+            XCTAssertFalse(button("Movie & show details").exists)
             XCTAssertFalse(button("Circadian Mode").exists)
             XCTAssertFalse(button("Spoiler Protection").exists)
             categoryButton("Language").tap()
@@ -1227,7 +1227,7 @@ final class SettingsInteractionTests: XCTestCase {
             openSettingsPage(title)
             let children = title == "Appearance"
                 ? ["Cards", "Artwork", "Circadian Mode"]
-                : ["Spoiler Protection", "Customize Home", "Customize Libraries", "App navigation", "Detail Page"]
+                : ["Spoiler Protection", "Home", "Libraries", "App navigation", "Movie & show details"]
             for child in children {
                 let row = button(child)
                 reveal(row)
@@ -1266,7 +1266,7 @@ final class SettingsInteractionTests: XCTestCase {
         let navigation = button("App navigation")
         reveal(navigation, fullyVisible: true)
         XCTAssertGreaterThanOrEqual(navigation.frame.height, 44)
-        XCTAssertLessThan(navigation.frame.maxY, button("Customize Home").frame.minY)
+        XCTAssertLessThan(navigation.frame.maxY, button("Home").frame.minY)
         XCTAssertFalse(button("Navigation").exists)
         capture("app-navigation-entry")
         navigation.tap()
@@ -1284,9 +1284,9 @@ final class SettingsInteractionTests: XCTestCase {
     func testScreenCardLabelControlsShareCentralOverrides() {
         openSettingsPage("Screens & Navigation")
         let screens: [(String, String, [String])] = [
-            ("Customize Home", "home", ["home", "continueWatchingPortrait", "homeLibraries"]),
-            ("Customize Libraries", "library", ["recommended", "browse", "collections", "playlists", "continueWatchingPortrait"]),
-            ("Detail Page", "detail", ["episodes", "related", "extras"])
+            ("Home", "home", ["home", "continueWatchingPortrait", "homeLibraries"]),
+            ("Libraries", "library", ["recommended", "browse", "collections", "playlists", "continueWatchingPortrait"]),
+            ("Movie & show details", "detail", ["episodes", "related", "extras"])
         ]
         for (title, scope, views) in screens {
             let link = button(title)
@@ -1302,7 +1302,7 @@ final class SettingsInteractionTests: XCTestCase {
             XCTAssertEqual(app.buttons["card-label-page"].exists, scope == "library")
             for view in views {
                 let row: XCUIElement
-                if title == "Customize Libraries" {
+                if title == "Libraries" {
                     let name = view == "continueWatchingPortrait" ? "Recommended" : view.capitalized
                     selectCustomization(app.buttons["card-label-page"], expecting: name)
                     row = app.buttons["card-label-view-\(view)"]
@@ -1311,7 +1311,7 @@ final class SettingsInteractionTests: XCTestCase {
                 }
 
                 reveal(row)
-                if title == "Customize Libraries", view == "continueWatchingPortrait" {
+                if title == "Libraries", view == "continueWatchingPortrait" {
                     XCTAssertEqual(row.value as? String, "Off", "Home and Libraries must share this override.")
                 } else {
                     selectCustomization(row, expecting: "Off")
@@ -1337,7 +1337,7 @@ final class SettingsInteractionTests: XCTestCase {
             ("Home", ["home", "continueWatchingPortrait", "homeLibraries"]),
             ("Recommended", ["recommended", "continueWatchingPortrait"]),
             ("Browse", ["browse"]), ("Collections", ["collections"]), ("Playlists", ["playlists"]),
-            ("Detail Page", ["episodes", "related", "extras"])
+            ("Movie & show details", ["episodes", "related", "extras"])
         ] {
             selectCustomization(page, expecting: name)
             for view in views {
@@ -1352,7 +1352,7 @@ final class SettingsInteractionTests: XCTestCase {
             XCTAssertEqual(app.buttons["card-label-view-\(view)"].value as? String, "On",
                            "Unrelated pages must be preserved.")
         }
-        selectCustomization(page, expecting: "Detail Page")
+        selectCustomization(page, expecting: "Movie & show details")
         let episodes = app.buttons["card-label-view-episodes"]
         reveal(episodes)
         selectCustomization(episodes, expecting: "On")
@@ -1363,7 +1363,7 @@ final class SettingsInteractionTests: XCTestCase {
         let screenSettings = categoryButton("Screens & Navigation")
         reveal(screenSettings, settingsMenu: true)
         screenSettings.tap()
-        button("Detail Page").tap()
+        button("Movie & show details").tap()
         reveal(app.buttons["detail-customize-labels"])
         app.buttons["detail-customize-labels"].tap()
         XCTAssertTrue(episodes.waitForExistence(timeout: 3))
@@ -1374,7 +1374,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testHomeLibraryLabelsInheritDefaultAndOverridesFollowPreview() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         let customize = app.buttons["home-customize-labels"]
         reveal(customize)
         customize.tap()
@@ -1403,7 +1403,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testLibraryLabelEditorUsesTouchSelectionAndPreservesUseDefault() {
-        openSettingsPage("Customize Libraries")
+        openSettingsPage("Libraries")
         XCTAssertFalse(app.buttons["card-label-view-recommended"].exists)
         let customize = app.buttons["library-customize-labels"]
         reveal(customize)
@@ -1805,7 +1805,7 @@ final class SettingsInteractionTests: XCTestCase {
     func testSettingsSectionsOpenTheirOwnDestinations() {
         for title in [
             "Playback", "Subtitles", "Libraries", "Appearance", "Screens & Navigation",
-            "Customize Home", "App navigation", "Detail Page", "Theme", "Spoiler Protection", "Circadian Mode",
+            "Home", "App navigation", "Movie & show details", "Spoiler Protection", "Circadian Mode",
             "Sources", "Downloads", "Help & Diagnostics", "Attributions"
         ] {
             openSettingsPage(title)
@@ -2199,7 +2199,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testContinueWatchingRowOpensItsOwnSettings() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         openHomeSections()
         let label = app.staticTexts["Continue Watching"].firstMatch
         XCTAssertTrue(label.waitForExistence(timeout: 3), app.debugDescription)
@@ -2211,7 +2211,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testContinueWatchingOffersThreeStablePresentationChoices() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         openHomeSections()
         app.buttons["home-section-home-continueWatching"].tap()
         XCTAssertTrue(app.navigationBars["Continue Watching"].waitForExistence(timeout: 3))
@@ -2250,7 +2250,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testContinueWatchingLabelsShareTheAppearanceOverride() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         openHomeSections()
         app.buttons["home-section-home-continueWatching"].tap()
         let portrait = app.buttons["continue-watching-style-portraitPosters"]
@@ -2265,7 +2265,7 @@ final class SettingsInteractionTests: XCTestCase {
         selectCustomization(details, expecting: "Progress only")
         selectCustomization(labels, expecting: "On")
         capture("continue-watching-portrait-labels")
-        for title in ["Continue Watching", "Home rows", "Customize Home", "Screens & Navigation"] {
+        for title in ["Continue Watching", "Home rows", "Home", "Screens & Navigation"] {
             app.navigationBars[title].buttons["BackButton"].tap()
         }
         let appearance = categoryButton("Appearance")
@@ -2285,7 +2285,7 @@ final class SettingsInteractionTests: XCTestCase {
         let screens = categoryButton("Screens & Navigation")
         reveal(screens, settingsMenu: true)
         screens.tap()
-        button("Customize Home").tap()
+        button("Home").tap()
         openHomeSections()
         app.buttons["home-section-home-continueWatching"].tap()
         XCTAssertTrue(labels.waitForExistence(timeout: 3))
@@ -2339,7 +2339,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testHeroSettingsNavigationKeepsProfileModelsAndEdits() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         app.buttons["home-section-hero"].tap()
         for (page, title, setting) in [
             ("ratings", "Ratings", "hero-ratings")
@@ -2407,7 +2407,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testHomeSectionArtworkAndMergeKeepSeparateActions() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         let hero = app.buttons["home-section-hero"]
         let labels = app.buttons["home-customize-labels"]
         let sectionsLink = app.buttons["home-sections-settings"]
@@ -2473,7 +2473,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testHomeRowPresetsRequireConfirmationAndKeepRowsEditable() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         openHomeSections()
         let preset = app.buttons["home-row-preset"]
         XCTAssertTrue(preset.waitForExistence(timeout: 3), app.debugDescription)
@@ -2512,7 +2512,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testHomeRowNativeDragReordersAndPersists() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         let hero = app.buttons["home-section-hero"]
         let heroLabel = hero.label
         openHomeSections()
@@ -2567,7 +2567,7 @@ final class SettingsInteractionTests: XCTestCase {
         let spoilers = app.buttons["screens-spoilers"]
         XCTAssertLessThan(navigation.frame.maxY, spoilers.frame.minY)
         capture("screen-customization-entry")
-        openSettingsPage("Customize Libraries")
+        openSettingsPage("Libraries")
         let tabs = app.buttons["library-navigation-settings"]
         let labels = app.buttons["library-customize-labels"]
         let rows = app.staticTexts["Recommended rows"]
@@ -2576,7 +2576,7 @@ final class SettingsInteractionTests: XCTestCase {
         XCTAssertFalse(app.buttons["home-row-preset"].exists)
         XCTAssertFalse(app.buttons["home-section-reorder"].exists)
         capture("library-customization-scopes")
-        openSettingsPage("Detail Page")
+        openSettingsPage("Movie & show details")
         let detailLabels = app.buttons["detail-customize-labels"]
         reveal(detailLabels)
         let background = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Background,")).firstMatch
@@ -2590,7 +2590,7 @@ final class SettingsInteractionTests: XCTestCase {
     }
 
     func testHomeSectionsCanBeRemovedAndAddedWithoutChangingTheirSettings() {
-        openSettingsPage("Customize Home")
+        openSettingsPage("Home")
         openHomeSections()
         let watching = app.buttons["home-section-home-continueWatching"]
         for identifier in ["home-section-add"] {
@@ -2708,9 +2708,9 @@ final class SettingsInteractionTests: XCTestCase {
     ) {
         launch(settingsRoot: true, arguments: arguments)
         let parent: String? = switch title {
-        case "Customize Home", "Customize Libraries", "App navigation", "Detail Page", "Spoiler Protection":
+        case "Home", "App navigation", "Movie & show details", "Spoiler Protection":
             "Screens & Navigation"
-        case "Circadian Mode": "Appearance"
+        case "Theme", "Circadian Mode": "Appearance"
         default: nil
         }
         if let parent {
@@ -2724,7 +2724,7 @@ final class SettingsInteractionTests: XCTestCase {
         reveal(row, settingsMenu: parent == nil)
         row.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 3), app.debugDescription)
-        if verifyTitleLayout { assertInlineTitle(title, centered: title != "Customize Home") }
+        if verifyTitleLayout { assertInlineTitle(title, centered: title != "Home") }
     }
 
     private func assertInlineTitle(_ title: String, centered: Bool = true) {
@@ -2843,7 +2843,11 @@ final class SettingsInteractionTests: XCTestCase {
             }
             var viewport = scroll.frame.intersection(app.windows.firstMatch.frame)
             if fullyVisible, app.navigationBars.firstMatch.exists {
-                let top = max(viewport.minY, app.navigationBars.firstMatch.frame.maxY)
+                // On iPad the settings sidebar has its own navigation bar; use the
+                // widest bar (the detail column) for the scroll viewport's top edge.
+                let bars = app.navigationBars.allElementsBoundByIndex
+                let bar = bars.max { $0.frame.width < $1.frame.width }
+                let top = max(viewport.minY, bar?.frame.maxY ?? 0)
                 viewport = CGRect(x: viewport.minX, y: top, width: viewport.width,
                                   height: max(0, viewport.maxY - top))
             }
