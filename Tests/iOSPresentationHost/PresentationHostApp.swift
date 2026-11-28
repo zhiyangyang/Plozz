@@ -94,6 +94,10 @@ struct PresentationHostApp: App {
         model.settings.spoilers.settings = .default
         model.settings.detailPage.settings = .default
         model.settings.homeVisibility.useRowDefaults(.matchServer)
+        model.settings.homeVisibility.setContinueWatchingLayout(.landscape)
+        model.settings.homeVisibility.setContinueWatchingPlaybackDetails(.default)
+        model.settings.homeVisibility.setContinueWatchingAction(.default)
+        model.settings.homeVisibility.setContinueWatchingShowsSeriesArtwork(true)
         model.settings.hero.settings = .default
         model.settings.subtitleBehavior.settings = .default
         model.settings.subtitlePolicy.overrides = [:]

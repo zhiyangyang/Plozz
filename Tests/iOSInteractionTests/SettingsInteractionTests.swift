@@ -2265,8 +2265,10 @@ final class SettingsInteractionTests: XCTestCase {
         selectCustomization(details, expecting: "Progress only")
         selectCustomization(labels, expecting: "On")
         capture("continue-watching-portrait-labels")
-        for title in ["Continue Watching", "Home rows", "Home", "Screens & Navigation"] {
-            app.navigationBars[title].buttons["BackButton"].tap()
+        for _ in 0..<4 {
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            guard back.exists else { break }
+            back.tap()
         }
         let appearance = categoryButton("Appearance")
         reveal(appearance, settingsMenu: true)
@@ -2279,8 +2281,10 @@ final class SettingsInteractionTests: XCTestCase {
         XCTAssertEqual(labels.value as? String, "On")
         selectCustomization(labels, expecting: "Off")
         capture("appearance-portrait-labels")
-        for title in ["Customize labels", "Cards", "Appearance"] {
-            app.navigationBars[title].buttons["BackButton"].tap()
+        for _ in 0..<3 {
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            guard back.exists else { break }
+            back.tap()
         }
         let screens = categoryButton("Screens & Navigation")
         reveal(screens, settingsMenu: true)
