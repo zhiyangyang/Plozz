@@ -76,9 +76,6 @@ public enum WatchMutationFactory {
 
     private static func canonicalID(for item: MediaItem, primaryAccountID: String?) -> String {
         if item.isExtra {
-            return "trailer:\(item.sourceAccountID ?? primaryAccountID ?? ""):\(item.id)"
-        }
-        if item.isExtra {
             return "extra:\(item.sourceAccountID ?? primaryAccountID ?? ""):\(item.id)"
         }
         // For episodes the title fallback (used only when no strong external id is

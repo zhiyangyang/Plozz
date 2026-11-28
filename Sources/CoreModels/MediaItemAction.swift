@@ -80,7 +80,7 @@ public enum MediaItemAction: String, CaseIterable, Sendable, Identifiable {
     /// Take this title off Continue Watching without marking it watched.
     ///
     /// The row's one weakness is that everything which lands on it does so by
-    /// accident as readily as by intent — a trailer left running, a wrong episode,
+    /// accident as readily as by intent — a preview left running, a wrong episode,
     /// something abandoned ten minutes in. Until now the only way off was to open
     /// the server's own app, which is a strange thing for a client to require of
     /// its user.

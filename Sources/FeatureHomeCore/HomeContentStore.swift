@@ -132,7 +132,7 @@ public actor HomeContentPrewarmer {
 /// Content moving is routine and constant; a change to one of these values is a
 /// direct instruction and retires what is on screen at once.
 ///
-/// Visual-only settings (trailer behavior, auto-advance timing) are deliberately
+/// Visual-only settings (auto-advance timing) are deliberately
 /// excluded: changing them does not change which titles can appear, and must not
 /// throw away a good carousel.
 public struct HeroConfigurationKey: Codable, Hashable, Sendable {

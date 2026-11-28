@@ -89,7 +89,7 @@ public final class SubtitleStyleStore: SubtitleStyleStoring, @unchecked Sendable
 
 /// Observable wrapper so the settings screen / in-player editor can two-way bind
 /// the subtitle appearance and have changes persisted + broadcast to the live
-/// renderer. `style` is the library base; Live TV can inherit it or use its own look.
+/// renderer. `style` is the shared base for every player surface.
 @MainActor
 @Observable
 public final class SubtitleStyleModel {

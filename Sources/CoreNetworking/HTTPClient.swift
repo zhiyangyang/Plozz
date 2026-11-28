@@ -425,7 +425,7 @@ public extension URLSession {
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 20
         // A detail open fans out a burst of enrichment requests (season prewarm,
-        // trailers, ratings, cross-server discovery) to the SAME server host. With
+        // ratings, cross-server discovery) to the SAME server host. With
         // the system default per-host cap (~6) those background requests can occupy
         // every socket and starve the next page's foreground fetch. A higher cap
         // keeps the pool from becoming the bottleneck on a fast LAN.
@@ -438,7 +438,7 @@ public extension URLSession {
     /// a detail page (`item`/`metadata`). It has its OWN connection pool, so a
     /// critical-path fetch can NEVER be starved waiting for a free socket behind
     /// the background enrichment storm running on ``plozzDefault`` (season prewarm,
-    /// trailers, ratings, cross-server discovery). `timeoutIntervalForRequest`
+    /// ratings, cross-server discovery). `timeoutIntervalForRequest`
     /// does not count time spent queued for a connection, so a shared pool let a
     /// foreground fetch sit ~18s behind background work before `timeoutInterval-
     /// ForResource` (30s) would even fire — this isolated pool removes that queue

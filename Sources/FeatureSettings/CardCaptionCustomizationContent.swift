@@ -214,7 +214,7 @@ extension CardCaptionView {
         case .watchlist: "Changes labels below cards on the Watchlist page."
         case .episodes: "Changes episode labels in the episode browser and on detail pages."
         case .related: "Changes labels below related titles on detail pages."
-        case .extras: "Changes labels below trailers, clips, and other extras on detail pages."
+        case .extras: "Changes labels below clips and other extras on detail pages."
         case .filmography: "Changes labels below titles on a person's page."
         }
     }

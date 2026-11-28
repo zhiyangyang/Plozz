@@ -881,7 +881,7 @@ struct PlozziOSTabShell: View {
                 \.plozziOSHomeIsFrontmost,
                 // Tab selection must not invalidate the whole Home body during the
                 // native transition. Home's own page-appearance state pauses the
-                // hero/trailer; this environment only covers chrome that floats
+                // hero motion; this environment only covers chrome that floats
                 // above the page (Settings and the More sheet).
                 !isShowingMorePage && !showingSettings
             )

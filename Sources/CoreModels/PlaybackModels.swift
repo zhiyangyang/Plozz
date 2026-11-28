@@ -438,7 +438,7 @@ public struct PlaybackRequest: Hashable, Sendable {
     /// Which backend (Plex / Jellyfin) resolved this playback. Surfaced in the
     /// diagnostics overlay's "Source Provider" row so a tester can tell at a glance
     /// whether a given title is being served from Plex or Jellyfin. `nil` for
-    /// sources without a first-class provider (e.g. YouTube trailers).
+    /// sources without a first-class provider (e.g. external clips).
     public var sourceProvider: ProviderKind?
     /// Friendly name of the media server (e.g. "Allie's Jellyfin", "Living Room").
     public var serverName: String?

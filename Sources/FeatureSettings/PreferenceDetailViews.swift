@@ -256,7 +256,7 @@ struct SpoilerRowsBuilder {
         "Spoilers"
     }
 }
-/// Detail-page presentation and the shared trailer preferences.
+/// Detail-page presentation and shared detail preferences.
 struct DetailPageDetailView: View {
     let cards: CardStyleSettingsModel
     @Environment(\.detailHeaderSettings) private var detailHeaderSettings

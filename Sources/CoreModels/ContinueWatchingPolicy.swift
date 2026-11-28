@@ -2,7 +2,7 @@ import Foundation
 
 /// Continue Watching keeps eligible provider titles. Recency determines
 /// order, not membership: an older next episode still belongs until the server
-/// or viewer removes it. Brief plays and trailers retain their saved progress
+/// or viewer removes it. Brief plays and previews retain their saved progress
 /// without appearing in this row. Age restrictions are explicit caller overrides.
 public struct ContinueWatchingPolicy: Sendable, Equatable, Codable {
     /// An explicit presentation limit; `.max` keeps every eligible title.

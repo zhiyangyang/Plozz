@@ -4,9 +4,8 @@ import Observation
 /// Per-profile configuration for the Home **hero** carousel (pure data model).
 ///
 /// Everything about the hero is data, not hardcoded: whether it shows, which
-/// sources feed it and in what order, how many items rotate, whether the
-/// (phased-in) background trailer plays, and which libraries the Random source
-/// draws from. This is what lets the default move with real feedback and lets a
+/// sources feed it and in what order, how many items rotate, and which
+/// libraries the Random source draws from. This is what lets the default move with real feedback and lets a
 /// user customise the hero later without a rewrite.
 ///
 /// Decoding is deliberately lenient (`decodeIfPresent` with per-field

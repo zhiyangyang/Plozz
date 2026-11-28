@@ -885,8 +885,8 @@ private struct PlozziOSHeroBackdrop: View {
             }
         }
         .frame(height: height)
-        // Dissolve the whole stack (image + trailer + scrim) to transparent at the
-        // bottom so it melts into the page via ALPHA — the tvOS approach. The
+        // Dissolve the whole stack (image + scrim) to transparent at the bottom
+        // so it melts into the page via ALPHA. The
         // image keeps its true colours and gently reveals the page, instead of
         // being painted over with an opaque grey that reads as muddy.
         .mask {
@@ -1296,8 +1296,8 @@ struct PlozziOSHomeStaticBackdrop: View {
     /// whole stage makes it re-read its global frame and cancel the move). 0 at
     /// rest, so a settled slide matches the idle backdrop exactly (no snap).
     var contentOffsetX: CGFloat = 0
-    /// Suppress the trailer while sliding (image-only) — the trailer resumes on
-    /// the idle backdrop once the transition settles.
+    /// Keep the sliding artwork image-only; the idle backdrop resumes once the
+    /// transition settles.
     /// Transition artwork carries adjacent reflected edge panels. At rest the
     /// sharp center is pixel-identical to the ordinary idle backdrop.
     var usesSlidingArtwork: Bool = false
@@ -2077,7 +2077,7 @@ struct PlozziOSDetailHeroForeground: View {
             // when they'd otherwise wrap — and the same page always lays out the
             // same way for a given width.
             ViewThatFits(in: .horizontal) {
-                // Keep icon-only trailer actions inline before folding into overflow.
+                // Keep icon-only secondary actions inline before folding into overflow.
                 ForEach(0...extras.count, id: \.self) { collapseCount in
                     actionRow(
                         actions: entries,
@@ -2171,9 +2171,9 @@ struct PlozziOSDetailHeroForeground: View {
     /// structural and always stay inline, so they're not listed here.
     ///
     /// Display order and fold order are deliberately separate — see `foldRank`.
-    /// The trailer reads as part of the play affordance so it sits beside Play,
-    /// yet it must survive longest, and those two facts pull in opposite
-    /// directions if one list has to express both.
+    /// Primary detail actions read as part of the play affordance so they sit
+    /// beside Play, yet they must survive longest, and those two facts pull in
+    /// opposite directions if one list has to express both.
     private func orderedInlineExtras(from actions: [ActionEntry]) -> [InlineExtra] {
         var extras: [InlineExtra] = []
         extras.append(contentsOf: actions.filter(\.action.isPrimaryDetailAction).map { InlineExtra.primary($0) })
@@ -2186,8 +2186,8 @@ struct PlozziOSDetailHeroForeground: View {
     }
 
     /// Fold priority, lowest folds into "…" first. Navigation goes
-    /// before everyday watch-state actions, and the trailer is the last to leave
-    /// the row. Its icon-only treatment preserves room for the other actions.
+    /// before everyday watch-state actions, and primary detail actions are the
+    /// last to leave the row. Icon-only treatment preserves room for the rest.
     private func foldRank(_ extra: InlineExtra) -> Int {
         switch extra {
         case .primary(let entry):

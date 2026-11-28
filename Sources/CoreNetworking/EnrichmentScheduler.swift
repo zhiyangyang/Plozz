@@ -1,7 +1,7 @@
 import Foundation
 
-/// Global gate for *background* detail-page enrichment (cross-server discovery,
-/// trailer resolution, alternate-source fetches).
+/// Global gate for *background* detail-page enrichment (cross-server discovery
+/// and alternate-source fetches).
 ///
 /// ## Why this exists
 /// Each detail open fans out background network work — most expensively a
@@ -27,8 +27,8 @@ public actor EnrichmentScheduler {
 
     /// Max concurrent background-enrichment operations app-wide. Deliberately
     /// small: enrichment is never user-blocking, so a tight cap keeps the
-    /// cooperative pool free for foreground work without starving the picker /
-    /// trailer button (which still fill in within a beat once a slot frees).
+    /// cooperative pool free for foreground work without starving the picker or
+    /// secondary detail actions (which still fill in once a slot frees).
     private let maxConcurrent: Int
     private var running = 0
     private var waiters: [CheckedContinuation<Void, Never>] = []
