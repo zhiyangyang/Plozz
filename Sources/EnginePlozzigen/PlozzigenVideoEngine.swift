@@ -886,7 +886,7 @@ public final class PlozzigenVideoEngine: VideoEngine, LiveChannelEngine {
                 )
                 let boundedProbe = PlozzigenRemoteProbePolicy.apply(to: &options, request: request, url: url)
                 if boundedProbe {
-                    HandoffDiagnostics.emit("aether PROBE_POLICY kind=bounded-remote-av1")
+                    HandoffDiagnostics.emit("aether PROBE_POLICY kind=bounded-remote")
                 }
                 stage = "engine.load"
                 let probe = try await engine.load(

@@ -7,11 +7,24 @@ enum PlozzigenRemoteProbePolicy {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               !request.isTranscoding, !request.isManifestStream,
               let metadata = request.localRemuxSource?.sourceMetadata ?? request.sourceMetadata,
-              ["mkv", "matroska", "webm"].contains(metadata.container?.lowercased() ?? ""),
-              let video = metadata.video, video.codec?.lowercased() == "av1",
+              let video = metadata.video,
               (video.width ?? 0) > 0, (video.height ?? 0) > 0 else { return false }
-        // Bound the AV1/Matroska metadata scan. The ordinary 50 MB / 60 s scan
-        // can outlast the player's watchdog while chasing unresolvable font attachments.
+        let container = metadata.container?.lowercased() ?? ""
+        let codec = video.codec?.lowercased() ?? ""
+        let isAV1Matroska = ["mkv", "matroska", "webm"].contains(container)
+            && codec == "av1"
+        // A plain H.264/AVC delivery with declared facts needs only the head of
+        // the container. The 50 MB / 60 s default is a local-disk budget; on a
+        // remote file it can spend hundreds of milliseconds before the engine has
+        // everything it needs. Embedded subtitles keep the full scan because a
+        // sparse ASS/PGS track may not resolve inside this window.
+        let hasEmbeddedSubtitles = request.subtitleTracks.contains { !$0.isExternal }
+        let isPlainAVC = ["mp4", "mov", "m4v", "mkv", "matroska", "webm"].contains(container)
+            && ["h264", "avc", "avc1"].contains(codec)
+            && !hasEmbeddedSubtitles
+        guard isAV1Matroska || isPlainAVC else { return false }
+        // The completeness check below retries the full probe when this window
+        // misses a declared video/audio fact, so an unusual file fails open.
         options.probesize = 2 * 1024 * 1024
         options.maxAnalyzeDuration = 2 * 1_000_000
         return true

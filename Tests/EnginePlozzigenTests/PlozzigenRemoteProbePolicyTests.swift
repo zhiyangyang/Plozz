@@ -5,7 +5,7 @@ import XCTest
 @testable import EnginePlozzigen
 
 final class PlozzigenRemoteProbePolicyTests: XCTestCase {
-    func testOnlyKnownRemoteAV1MatroskaGetsTheBoundedScan() {
+    func testKnownRemoteDirectPlayGetsTheBoundedScan() {
         var options = LoadOptions()
         options.preserveASSMarkup = true
         XCTAssertTrue(PlozzigenRemoteProbePolicy.apply(
@@ -15,15 +15,32 @@ final class PlozzigenRemoteProbePolicyTests: XCTestCase {
         XCTAssertEqual(options.maxAnalyzeDuration, 2_000_000)
         XCTAssertTrue(options.preserveASSMarkup)
 
+        var avc = request()
+        avc.sourceMetadata?.video?.codec = "h264"
+        avc.sourceMetadata?.container = "mp4"
+        avc.subtitleTracks = []
+        var avcOptions = LoadOptions()
+        XCTAssertTrue(PlozzigenRemoteProbePolicy.apply(
+            to: &avcOptions, request: avc, url: URL(string: "https://fixture.test/movie.mp4")!
+        ))
+        XCTAssertEqual(avcOptions.probesize, 2 * 1024 * 1024)
+        XCTAssertEqual(avcOptions.maxAnalyzeDuration, 2_000_000)
+
+        var avcWithEmbeddedSubtitle = avc
+        avcWithEmbeddedSubtitle.subtitleTracks = [
+            .init(id: 3, kind: .subtitle, displayTitle: "Full", codec: "ass")
+        ]
+        var untouchedSubtitleOptions = LoadOptions()
+        XCTAssertFalse(PlozzigenRemoteProbePolicy.apply(
+            to: &untouchedSubtitleOptions, request: avcWithEmbeddedSubtitle, url: remoteURL
+        ))
+
         var cases: [(PlaybackRequest, URL)] = [(request(), URL(fileURLWithPath: "/fixture.mkv"))]
         var changed = request()
         changed.sourceMetadata = nil
         cases.append((changed, remoteURL))
         changed = request()
         changed.sourceMetadata?.video?.codec = "hevc"
-        cases.append((changed, remoteURL))
-        changed = request()
-        changed.sourceMetadata?.container = "mp4"
         cases.append((changed, remoteURL))
         changed = request()
         changed.isTranscoding = true
