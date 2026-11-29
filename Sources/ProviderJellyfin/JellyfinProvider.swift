@@ -264,7 +264,14 @@ public struct JellyfinProvider: LibraryItemBatchProviding, ServerRatingsProvidin
         let merged = outcome.items
         var seriesDates: [String: Date] = [:]
         if includeSeriesRecency {
-            seriesDates = try await seriesLastPlayedDatesBestEffort(for: merged)
+            // Only NextUp suggestions need their parent series' last-played date;
+            // Resume entries already carry the viewer's position and server order.
+            // Feeding the whole merged row here made an account with 20 in-progress
+            // episodes perform 20 fruitless series lookups after `/Items/Resume`
+            // had already answered.
+            let mergedIDs = Set(merged.map(\.Id))
+            let undatedNextUp = outcome.nextUpItems.filter { mergedIDs.contains($0.Id) }
+            seriesDates = try await seriesLastPlayedDatesBestEffort(for: undatedNextUp)
         }
         // Stamp NextUp recency BEFORE capping: a just-finished show's next episode
         // must be able to survive the `limit` cut on its stamped recency rather than
@@ -364,6 +371,7 @@ public struct JellyfinProvider: LibraryItemBatchProviding, ServerRatingsProvidin
 
     private struct ContinueWatchingDTOOutcome {
         let items: [BaseItemDto]
+        let nextUpItems: [BaseItemDto]
         let successfulEndpointCount: Int
         let firstError: AppError?
     }
@@ -428,6 +436,7 @@ public struct JellyfinProvider: LibraryItemBatchProviding, ServerRatingsProvidin
         )
         return ContinueWatchingDTOOutcome(
             items: merged,
+            nextUpItems: nextUp,
             successfulEndpointCount: successfulEndpointCount,
             firstError: firstError
         )
@@ -647,7 +656,7 @@ public struct JellyfinProvider: LibraryItemBatchProviding, ServerRatingsProvidin
         // Home load fast without swamping either.
         let limiter = ConcurrencyLimiter(limit: 4)
         let perLibrary: [ContinueWatchingDTOOutcome] = try await withThrowingTaskGroup(
-            of: (Int, [BaseItemDto], Int, AppError?).self
+            of: (Int, [BaseItemDto], [BaseItemDto], Int, AppError?).self
         ) { group in
             for (index, libraryID) in libraryIDs.enumerated() {
                 group.addTask {
@@ -659,6 +668,7 @@ public struct JellyfinProvider: LibraryItemBatchProviding, ServerRatingsProvidin
                         return (
                             index,
                             outcome.items,
+                            outcome.nextUpItems,
                             outcome.successfulEndpointCount,
                             outcome.firstError
                         )
@@ -666,9 +676,10 @@ public struct JellyfinProvider: LibraryItemBatchProviding, ServerRatingsProvidin
                 }
             }
             var byIndex: [Int: ContinueWatchingDTOOutcome] = [:]
-            for try await (index, items, successfulEndpointCount, firstError) in group {
+            for try await (index, items, nextUpItems, successfulEndpointCount, firstError) in group {
                 byIndex[index] = ContinueWatchingDTOOutcome(
                     items: items,
+                    nextUpItems: nextUpItems,
                     successfulEndpointCount: successfulEndpointCount,
                     firstError: firstError
                 )
@@ -687,8 +698,9 @@ public struct JellyfinProvider: LibraryItemBatchProviding, ServerRatingsProvidin
 
         // Series play dates are user-global (not library-scoped), so fetch once and
         // stamp every library's NextUp suggestions with their series' true recency.
+        // Resume entries already carry their own position/order and need no lookup.
         let seriesDates = try await seriesLastPlayedDatesBestEffort(
-            for: perLibrary.flatMap(\.items)
+            for: perLibrary.flatMap(\.nextUpItems)
         )
         var seen = Set<String>()
         var result: [MediaItem] = []

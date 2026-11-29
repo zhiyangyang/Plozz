@@ -383,6 +383,24 @@ final class JellyfinProviderMappingTests: XCTestCase {
         XCTAssertNil(item.logoURL)
     }
 
+    func testResumeOnlyContinueWatchingSkipsSeriesRecencyLookups() async throws {
+        let stub = StubHTTPClient()
+        stub.stub(pathSuffix: "/Users/u1/Items/Resume", json: """
+        {"Items":[{"Id":"resume1","Name":"Episode 1","Type":"Episode","SeriesId":"show1",
+        "UserData":{"PlaybackPositionTicks":18000000000,"Played":false}}],"TotalRecordCount":1}
+        """)
+        stub.stub(pathSuffix: "/Shows/NextUp", json: #"{"Items":[],"TotalRecordCount":0}"#)
+        let provider = JellyfinProvider(session: makeSession(), http: stub)
+
+        let items = try await provider.continueWatching(limit: 10)
+
+        XCTAssertEqual(items.map(\.id), ["resume1"])
+        XCTAssertEqual(
+            stub.sentPaths.count, 2,
+            "Resume already carries its own order; only Next Up suggestions need series recency."
+        )
+    }
+
     func testContinueWatchingFoldsInNextUpEpisode() async throws {
         let stub = StubHTTPClient()
         stub.stub(pathSuffix: "/Users/u1/Items/Resume", json: """

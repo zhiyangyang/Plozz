@@ -808,10 +808,16 @@ public struct HomeAggregator: Sendable {
                         let playable = items.filter {
                             $0.kind == .movie || $0.kind == .episode || $0.kind == .video
                         }
-                        await onContinueWatching(
-                            resolved.account.id,
-                            policy.curated(playable.map { $0.taggingSource(resolved.account.id) })
-                        )
+                        // This feeds the detail/hero resume seed, not the row
+                        // itself. Awaiting the main-actor callback here made a
+                        // 134 ms feed look like a 1.5 s Continue Watching row while
+                        // the first Home frame was still being built.
+                        Task {
+                            await onContinueWatching(
+                                resolved.account.id,
+                                policy.curated(playable.map { $0.taggingSource(resolved.account.id) })
+                            )
+                        }
                     case .latest:
                         let latest = try await provider.latest(
                             limit: HomeRecentlyAddedPolicy.requestLimit(

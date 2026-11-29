@@ -893,6 +893,9 @@ public final class HomeViewModel: HomeContentSnapshotProviding {
         for policy: ContinueWatchingPolicy,
         isCustomBuild: Bool = PlozzCustomization.isCustomBuild
     ) -> Int {
+        // Continue Watching has no paged "See all" feed; this snapshot is the
+        // complete list the viewer can browse. Keep the established 50-item cap
+        // and fix the serial enrichment/callback that made it look slow.
         isCustomBuild ? min(policy.rowLimit, 50) : policy.rowLimit
     }
 
