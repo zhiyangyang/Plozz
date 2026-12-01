@@ -109,5 +109,77 @@ final class EngineSelectionTests: XCTestCase {
             XCTAssertEqual(EngineSelection.route(request: value, plozzigenAvailable: available), .plozzigen)
         }
     }
+
+    // MARK: - Native-first experiment
+
+    private func directRequest(
+        container: String = "mp4",
+        codec: String = "h264",
+        codecTag: String? = nil,
+        bitDepth: Int? = 8,
+        interlaced: Bool? = false,
+        range: String? = "SDR",
+        dolbyVisionProfile: Int? = nil,
+        audio: [String] = ["aac"],
+        subtitles: [MediaTrack] = []
+    ) -> PlaybackRequest {
+        var value = request(metadata: .init(
+            container: container,
+            video: .init(
+                codec: codec, codecTag: codecTag, isInterlaced: interlaced,
+                bitDepth: bitDepth, videoRangeType: range,
+                dolbyVisionProfile: dolbyVisionProfile
+            ),
+            audio: .init(codec: audio.first ?? "aac")
+        ))
+        value.audioTracks = audio.enumerated().map { index, audioCodec in
+            .init(id: index + 1, kind: .audio, displayTitle: audioCodec, codec: audioCodec, channels: 2)
+        }
+        value.subtitleTracks = subtitles
+        return value
+    }
+
+    func testNativeFirstSelectsDirectPlayOnlyForCompatibleSources() {
+        func routed(_ value: PlaybackRequest) -> PlaybackEngineKind {
+            EngineSelection.route(request: value, plozzigenAvailable: true, nativeFirst: true)
+        }
+
+        XCTAssertEqual(routed(directRequest()), .native)
+        XCTAssertEqual(routed(directRequest(codec: "hevc", codecTag: "hvc1")), .native)
+        XCTAssertEqual(routed(directRequest(codec: "hevc", codecTag: "hvc1", bitDepth: 10)), .native)
+
+        // Anything AVPlayer cannot carry, or the engine must convert, stays put.
+        XCTAssertEqual(routed(directRequest(codec: "hevc", codecTag: "hev1")), .plozzigen)
+        XCTAssertEqual(routed(directRequest(container: "mkv")), .plozzigen)
+        XCTAssertEqual(routed(directRequest(container: "ts")), .plozzigen)
+        XCTAssertEqual(routed(directRequest(subtitles: [
+            .init(id: 2, kind: .subtitle, displayTitle: "Full", codec: "ass")
+        ])), .plozzigen)
+        XCTAssertEqual(routed(directRequest(audio: ["dts"])), .plozzigen)
+        XCTAssertEqual(routed(directRequest(audio: ["truehd"])), .plozzigen)
+        XCTAssertEqual(routed(directRequest(
+            codec: "hevc", codecTag: "hvc1", range: "DOVI", dolbyVisionProfile: 8
+        )), .plozzigen)
+        XCTAssertEqual(routed(directRequest(interlaced: true)), .plozzigen)
+        XCTAssertEqual(routed(directRequest(bitDepth: 10)), .plozzigen)
+
+        var transcode = directRequest()
+        transcode.isTranscoding = true
+        XCTAssertEqual(routed(transcode), .plozzigen)
+        var manifest = directRequest()
+        manifest.isManifestStream = true
+        XCTAssertEqual(routed(manifest), .plozzigen)
+        var local = directRequest()
+        local.streamURL = URL(fileURLWithPath: "/downloads/movie.mp4")
+        XCTAssertEqual(routed(local), .plozzigen)
+        var noMetadata = directRequest()
+        noMetadata.sourceMetadata = nil
+        XCTAssertEqual(routed(noMetadata), .plozzigen)
+
+        XCTAssertEqual(
+            EngineSelection.route(request: directRequest(), plozzigenAvailable: true, nativeFirst: false),
+            .plozzigen
+        )
+    }
 }
 #endif

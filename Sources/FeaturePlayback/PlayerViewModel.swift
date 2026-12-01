@@ -1899,7 +1899,8 @@ public final class PlayerViewModel {
     private func routeEngine(for request: PlaybackRequest) -> PlaybackEngineKind {
         EngineSelection.route(
             request: request,
-            plozzigenAvailable: engineFactory.plozzigenAvailable
+            plozzigenAvailable: engineFactory.plozzigenAvailable,
+            nativeFirst: true
         )
     }
 

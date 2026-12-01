@@ -3119,6 +3119,103 @@ final class PlayerViewModelEOFTests: XCTestCase {
         return false
     }
 
+    func testNativeFirstFallsBackToTheEngineWhenTheNativeLoadFails() async {
+        let item = MediaItem(id: "native-first", title: "Native first", kind: .movie)
+        let request = nativeEligibleRequest(item: item)
+        XCTAssertEqual(
+            EngineSelection.route(request: request, plozzigenAvailable: true, nativeFirst: true),
+            .native,
+            "The fixture must be eligible for the native-first route"
+        )
+
+        let provider = RecordingPlaybackProvider(request: request)
+        let native = SpyVideoEngine()
+        native.failureDuringLoad = .invalidResponse
+        native.notifiesFailureDuringLoad = true
+        native.furthestObservedPosition = 42
+        let fallback = SpyVideoEngine()
+        let model = PlayerViewModel(
+            provider: provider, itemID: item.id, playbackSettings: .init(),
+            engineFactory: .init(makeNative: { _ in native }, makePlozzigen: { fallback })
+        )
+        await model.load()
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while fallback.loadCount == 0, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(native.loadCount, 1)
+        XCTAssertEqual(fallback.loadCount, 1, "A native load failure must swap to Plozzigen")
+        XCTAssertEqual(fallback.lastStartPosition, 42, "The swap must preserve the observed position")
+        await model.stop()
+    }
+
+    func testNativeFirstKeepsStartAndStopReports() async {
+        let item = MediaItem(id: "native-report", title: "Native report", kind: .movie)
+        let provider = RecordingPlaybackProvider(request: nativeEligibleRequest(item: item))
+        let native = SpyVideoEngine()
+        let otherEngine = SpyVideoEngine()
+        let model = PlayerViewModel(
+            provider: provider, itemID: item.id, playbackSettings: .init(),
+            engineFactory: .init(makeNative: { _ in native }, makePlozzigen: { otherEngine })
+        )
+        await model.load()
+        XCTAssertEqual(native.loadCount, 1)
+        XCTAssertEqual(otherEngine.loadCount, 0, "The native route must not fall back without a failure")
+        let started = await waitForReport(provider, itemID: item.id, event: .start)
+        XCTAssertTrue(started, "The native route still reports the playback start")
+        await model.stop()
+        let stopped = await waitForReport(provider, itemID: item.id, event: .stop)
+        XCTAssertTrue(stopped, "The native route still reports the playback stop")
+    }
+
+    func testNativeFirstRoutesTheNextEpisodePrefetchToNative() async {
+        let first = MediaItem(id: "native-first", title: "First", kind: .episode, runtime: 300)
+        let next = MediaItem(id: "native-next", title: "Next", kind: .episode)
+        let provider = RecordingPlaybackProvider(
+            request: nativeEligibleRequest(item: first),
+            requestsByItemID: [next.id: nativeEligibleRequest(item: next)]
+        )
+        let native = SpyVideoEngine()
+        let model = PlayerViewModel(
+            provider: provider, itemID: first.id, episodeItem: first,
+            playbackSettings: .init(),
+            engineFactory: .init(makeNative: { _ in native }, makePlozzigen: { SpyVideoEngine() }),
+            neighborResolver: { (nil, next) }
+        )
+        await model.load()
+
+        native.duration = 300
+        native.currentTime = 280
+        native.onProgress?()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while model.prefetchedNext == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(model.prefetchedNext?.engineKind, .native)
+        XCTAssertEqual(model.prefetchedNext?.itemID, next.id)
+        await model.stop()
+    }
+
+    private func nativeEligibleRequest(item: MediaItem) -> PlaybackRequest {
+        PlaybackRequest(
+            item: item,
+            streamURL: URL(string: "https://fixture.invalid/\(item.id).mp4")!,
+            audioTracks: [.init(
+                id: 0, kind: .audio, displayTitle: "English", language: "eng",
+                codec: "aac", channels: 2
+            )],
+            sourceMetadata: .init(
+                container: "mp4",
+                video: .init(
+                    codec: "h264", width: 1920, height: 1080, bitDepth: 8,
+                    videoRangeType: "SDR"
+                ),
+                audio: .init(codec: "aac", channels: 2, sampleRate: 48_000)
+            )
+        )
+    }
+
     private func makeViewModel(
         playbackSettings: PlaybackSettings = .default,
         nowPlayingPublisher: (any NowPlayingPublishing)? = nil
@@ -3462,15 +3559,20 @@ private final class SpyVideoEngine: VideoEngine {
     var reloadAfterForegroundCount = 0
     var drainGate: PreCommitYieldGate?
     var failureDuringLoad: AppError?
+    var notifiesFailureDuringLoad = false
     var cancelDuringLoad = false
     var lastLoadedRequest: PlaybackRequest?
+    var lastStartPosition: TimeInterval = 0
 
     func load(request: PlaybackRequest, startPosition: TimeInterval) async {
         onLoad?()
         loadCount += 1
         lastLoadedRequest = request
-        if let failureDuringLoad { status = .failed(failureDuringLoad) }
-        else { status = .ready }
+        lastStartPosition = startPosition
+        if let failureDuringLoad {
+            status = .failed(failureDuringLoad)
+            if notifiesFailureDuringLoad { onFailure?(failureDuringLoad) }
+        } else { status = .ready }
         currentTime = startPosition
         furthestObservedPosition = max(furthestObservedPosition, startPosition)
         if cancelDuringLoad { withUnsafeCurrentTask { $0?.cancel() } }

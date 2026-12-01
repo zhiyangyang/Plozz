@@ -8,6 +8,35 @@ Plozz uses two playback engines, automatically selected per-item based on
 container, codecs, and subtitle requirements. The goal is maximum format coverage
 with the best possible quality (Dolby Vision, spatial audio, full-timeline seek).
 
+## Native-first routing
+
+`EngineSelection` hands a direct-play MP4/MOV to `NativeVideoEngine` (AVPlayer)
+instead of Plozzigen. It applies only when every one of these holds:
+
+- the delivery is direct HTTP(S): an authenticated locator or an `http`/`https`
+  stream URL, not a manifest, a transcode, or a local remux;
+- container is MP4/MOV/M4V;
+- video is H.264 8-bit or HEVC tagged `hvc1`, progressive, not Dolby Vision;
+- audio is AAC, AC-3, E-AC-3, ALAC or MP3;
+- there are no subtitle tracks (an injected sidecar would wrap the source in a
+  local HLS composer, which reintroduces a remux);
+- Plozzigen is available.
+
+Everything else stays on Aether. The provider attaches a local-remux descriptor to
+every resolved request, direct play included; it describes the original bytes and
+is metadata, not a routing decision. A native load failure swaps to Plozzigen at
+the current position through the existing engine hand-off policy, then to a
+server transcode if the engine also fails. A view-model test fails the native
+load and asserts the engine loads at the observed position; a two-audio MP4 keeps
+both tracks and switches them in 17 ms.
+
+Measured on the iOS simulator with Emby item 2868 (4K HEVC direct play): first
+frame **409–469 ms** P50 direct against 1315–1651 ms through the engine; resume at
+430 s **678 ms** against 5.07 s on the Mac hardware reference. The same resolved
+Emby request is asserted to route `.native` under the policy and `.plozzigen`
+when native-first is disabled in the test. Details and limitations:
+[playback startup benchmark](playback-startup-benchmark.md).
+
 ## Media-share Blu-ray folders
 
 Recognized `BDMV` folders appear as one movie in indexed libraries and normal
