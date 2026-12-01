@@ -10,7 +10,17 @@ enum PerformanceProbe {
             throw XCTSkip("Opt-in simulator workload; use tools/performance.py.")
         }
         #if !targetEnvironment(simulator)
+        // An iPad app running on an Apple Silicon Mac ("Designed for iPad") is a
+        // valid measurement host: it has the real VideoToolbox decoders and the
+        // native HLS route the simulator cannot exercise. Physical devices stay
+        // out of this lane.
+        #if os(iOS)
+        if !ProcessInfo.processInfo.isiOSAppOnMac {
+            throw XCTSkip("Performance lab workloads must not run on physical devices.")
+        }
+        #else
         throw XCTSkip("Performance lab workloads must not run on physical devices.")
+        #endif
         #endif
     }
 

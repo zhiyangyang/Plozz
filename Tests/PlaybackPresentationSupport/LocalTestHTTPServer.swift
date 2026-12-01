@@ -73,6 +73,14 @@ actor LocalTestHTTPServer {
         connections.removeAll()
     }
 
+    /// Zero the served-byte and request counters between measured samples.
+    /// `activeRequestCount` is left alone: it describes live work, not history.
+    func resetCounters() {
+        requestCount = 0
+        bodyBytesSent = 0
+        peakActiveRequestCount = 0
+    }
+
     private func accept(_ connection: NWConnection) {
         guard !stopped else { connection.cancel(); return }
         let id = UUID()

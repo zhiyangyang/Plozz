@@ -858,7 +858,107 @@ SCENARIOS = {
         "reports": [f"runtime-p{p}-c{c}-l{l}-s{s}"
                     for p in (1, 4) for c in (0, 1) for l in (0, 1) for s in (0, 1)],
     },
+    # MARK: Playback startup (阶段 2)
+    #
+    # Three modes isolate the transport: fixed HLS is the AVPlayer floor, local
+    # range adds FFmpeg open/probe + segment mux + loopback, Emby adds the real
+    # server. Ten measured samples per scenario after a discarded warmup; the
+    # runner validates the sample count per spec.
+    "playback-startup-fixed-hls": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupFixedHLSTests/testPerformanceFixedHLSStartup",
+        "description": "AVPlayer alone: a fixed fMP4 HLS playlist and segments served from 127.0.0.1, with no FFmpeg or remux.",
+        "counters": ["avplayerItemReadyMs", "itemReadyObserved", "firstFrameMs",
+                     "serverRequests", "serverBytes", "networkRequests", "networkBytes"],
+    },
+    "playback-startup-local-range": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupLocalRangeTests/testPerformanceLocalRangeStartup",
+        "description": "Production Plozzigen path against a local byte-range origin: FFmpeg open/probe, fMP4 HLS remux, loopback server, AVPlayer first frame.",
+        "counters": ["ffmpegOpenMs", "ffmpegProbeMs", "aetherLoadMs", "hlsPlaylistMs",
+                     "hlsInitSegmentMs", "hlsFirstSegmentMs", "avplayerItemReadyMs",
+                     "firstFrameMs", "networkRequests", "networkBytes",
+                     "serverRequests", "serverBytes", "routeLocalHLS", "routeNativeHLS",
+                     "routeSoftware"],
+    },
+    "playback-startup-emby": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupEmbyTests/testPerformanceEmbyStartup",
+        "description": "Real Emby PlaybackInfo + authenticated direct-play source through Plozzigen; opt-in private configuration.",
+        "counters": ["playbackInfoMs", "ffmpegOpenMs", "ffmpegProbeMs", "aetherLoadMs",
+                     "hlsPlaylistMs", "hlsInitSegmentMs", "hlsFirstSegmentMs",
+                     "avplayerItemReadyMs", "firstFrameMs",
+                     "networkRequests", "networkBytes", "routeLocalHLS", "routeNativeHLS",
+                     "routeSoftware"],
+    },
+    "playback-startup-direct-local": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupDirectURLTests/testPerformanceDirectLocalStartup",
+        "description": "AVPlayer alone on a local H.264 MP4 over a byte-range origin: no FFmpeg, no probe, no remux, no loopback.",
+        "counters": ["itemReadyMs", "itemReadyObserved", "firstFrameMs", "engineNative",
+                     "serverRequests", "serverBytes", "networkRequests", "networkBytes"],
+    },
+    "playback-startup-direct-local-multiaudio": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupDirectURLTests/testPerformanceDirectLocalMultiAudioStartup",
+        "description": "AVPlayer direct on a local two-audio MP4; measures first frame and an audio-track switch.",
+        "counters": ["itemReadyMs", "itemReadyObserved", "firstFrameMs", "engineNative",
+                     "audioTrackCount", "audioSwitchMs", "audioSwitchApplied", "audioSelectedIndex",
+                     "serverRequests", "serverBytes", "networkRequests", "networkBytes"],
+    },
+    "playback-startup-direct-emby": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupDirectURLTests/testPerformanceDirectEmbyStartup",
+        "description": "Real Emby direct-play URL handed to AVPlayer, measured against the Plozzigen path; opt-in private configuration.",
+        "counters": ["playbackInfoMs", "itemReadyMs", "itemReadyObserved", "firstFrameMs",
+                     "engineNative", "transcoded", "manifest", "networkRequests", "networkBytes"],
+    },
+    "playback-startup-direct-emby-resume": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupDirectURLTests/testPerformanceDirectEmbyResumeStartup",
+        "description": "Direct URL started at the fixture's production resume anchor; measures first frame and landing error.",
+        "counters": ["playbackInfoMs", "itemReadyMs", "itemReadyObserved", "firstFrameMs",
+                     "engineNative", "transcoded", "manifest", "requestedResumeMs",
+                     "landedResumeMs", "resumeErrorMs", "networkRequests", "networkBytes"],
+    },
+    "playback-startup-direct-emby-seek": {
+        "suite": "ui", "samples": 10, "playbackStartup": True,
+        "test": "PlaybackStartupDirectURLTests/testPerformanceDirectEmbySeekStartup",
+        "description": "Direct URL seeks forward to 60 s and back to 30 s after the first frame; measures decode-to-new-frame time and landing error.",
+        "counters": ["playbackInfoMs", "itemReadyMs", "itemReadyObserved", "firstFrameMs",
+                     "engineNative", "transcoded", "manifest", "forwardSeekMs", "backwardSeekMs",
+                     "forwardLandingErrorMs", "backwardLandingErrorMs", "forwardSeekFrame",
+                     "backwardSeekFrame", "networkRequests", "networkBytes"],
+    },
 }
+
+
+def _package_test_targets():
+    """Test target names declared by the package manifest."""
+    try:
+        text = (ROOT / "Package.swift").read_text()
+    except OSError:
+        return set()
+    return set(re.findall(r'\.testTarget\(\s*name: "([A-Za-z0-9_]+)"', text))
+
+
+_PACKAGE_TEST_TARGETS = _package_test_targets()
+
+
+def _scenario_available(spec):
+    """The iPad-only fork removed Live TV, music, Cloud Sync, profiles and the
+    tvOS app. An inventory entry whose source, test target or platform is gone
+    must not be offered by `list` or selected by `run`."""
+    path = spec.get("file")
+    if path and not (ROOT / path).exists():
+        return False
+    target = spec.get("target")
+    if target and target not in _PACKAGE_TEST_TARGETS:
+        return False
+    return "tvOS" not in spec.get("platforms", ())
+
+
+SCENARIOS = {name: spec for name, spec in SCENARIOS.items() if _scenario_available(spec)}
 
 
 class Failure(RuntimeError):
@@ -905,8 +1005,9 @@ def validate_report(report, spec):
             or type(report.get("warmups")) is not int or report["warmups"] != 1):
         raise Failure("Invalid performance report schema/warmup count.")
     samples = report.get("samples")
-    if not isinstance(samples, list) or len(samples) != SAMPLES:
-        raise Failure(f"Expected exactly {SAMPLES} measured samples.")
+    expected = spec.get("samples", SAMPLES)
+    if not isinstance(samples, list) or len(samples) != expected:
+        raise Failure(f"Expected exactly {expected} measured samples.")
     for index, sample in enumerate(samples):
         if not isinstance(sample, dict) or type(sample.get("iteration")) is not int or sample["iteration"] != index:
             raise Failure("Missing, duplicated or unordered measurement.")
@@ -960,7 +1061,7 @@ def verify_summary(summary, count):
         raise Failure("XCTest did not pass exactly the selected tests, without skips or retries.")
 
 
-def configure_scheme(tree):
+def configure_scheme(tree, playback_config=None, fixtures=None):
     action = tree.getroot().find("TestAction")
     if action is None:
         raise Failure("Generated scheme has no TestAction.")
@@ -974,6 +1075,12 @@ def configure_scheme(tree):
         action.remove(old)
     variables = ET.SubElement(action, "EnvironmentVariables")
     ET.SubElement(variables, "EnvironmentVariable", key="PLOZZ_PERFORMANCE", value="1", isEnabled="YES")
+    if fixtures:
+        ET.SubElement(variables, "EnvironmentVariable", key="PLOZZ_PLAYBACK_FIXTURES",
+                      value=str(fixtures), isEnabled="YES")
+    if playback_config:
+        ET.SubElement(variables, "EnvironmentVariable", key="PLOZZ_PLAYBACK_E2E_CONFIG",
+                      value=str(playback_config), isEnabled="YES")
     for name in ("PLOZZ_JELLYFIN_HOME_BROKER", "PLOZZ_MUSIC_BROKER", "PLOZZ_LIVE_HOME_BROKER"):
         broker = os.environ.get(name)
         if not broker:
@@ -987,7 +1094,7 @@ def configure_scheme(tree):
     return tree
 
 
-def package_scheme(targets):
+def package_scheme(targets, playback_config=None, fixtures=None):
     root = ET.Element("Scheme", version="1.7")
     entries = ET.SubElement(ET.SubElement(root, "BuildAction", buildImplicitDependencies="YES"), "BuildActionEntries")
     tests = ET.SubElement(ET.SubElement(root, "TestAction"), "Testables")
@@ -999,7 +1106,7 @@ def package_scheme(targets):
             ET.SubElement(parent, "BuildableReference", BuildableIdentifier="primary",
                           BlueprintIdentifier=target, BuildableName=target, BlueprintName=target,
                           ReferencedContainer="container:")
-    return configure_scheme(ET.ElementTree(root))
+    return configure_scheme(ET.ElementTree(root), playback_config, fixtures)
 
 
 def simulator_info(data, runtime_data, sim_id, platform):
@@ -1077,6 +1184,8 @@ class Lane:
         self.deadline = time.monotonic() + args.timeout
         self.env = dict(os.environ, GIT_CONFIG_PARAMETERS="'safe.bareRepository=all'", PYTHONDONTWRITEBYTECODE="1")
         self.booted = False
+        self.playback_config = None
+        self.fixtures = None
         self.record = {"schema": SCHEMA, "status": "failed", "evidenceKind": "simulator",
                        "scenarios": args.names, "simulatorID": args.sim_id, "reports": {}}
         self.sequence = 0
@@ -1112,6 +1221,34 @@ class Lane:
                 hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "deleted"
         return hashes
 
+    def prepare_playback_inputs(self, names):
+        """Stage what the playback-startup scenarios need, before any build."""
+        playback = [name for name in names if SCENARIOS[name].get("playbackStartup")]
+        if not playback:
+            return
+        emby = {"playback-startup-emby", "playback-startup-direct-emby",
+                "playback-startup-direct-emby-resume", "playback-startup-direct-emby-seek"}
+        if any(name not in emby for name in playback):
+            fixtures = (self.args.fixtures or (ROOT / ".build/playback-fixtures")).expanduser().resolve()
+            for required in ("h264-1080p-aac.mp4", "hls/index.m3u8"):
+                if not (fixtures / required).is_file():
+                    raise Failure(
+                        f"Playback fixture {required} missing under {fixtures}; "
+                        "run tools/generate-playback-fixtures.py first."
+                    )
+            self.fixtures = fixtures
+        if any(name in emby for name in playback):
+            if not self.args.playback_config:
+                raise Failure("Emby playback scenarios require --playback-config.")
+            module = load_module(ROOT / "tools/run-provider-playback-tests.py")
+            path = module.private_file(self.args.playback_config)
+            config = json.loads(path.read_text())
+            module.validate_config(path, list(config["servers"]))
+            staging = self.output / "playback"
+            staging.mkdir(mode=0o700)
+            staged, _ = module.stage_credentials(config, staging)
+            self.playback_config = staged
+
     def run_group(self, names, package_args, hosted):
         project = self.root / "Plozz.xcodeproj"
         saved = self.output / "Plozz.xcodeproj"
@@ -1119,11 +1256,11 @@ class Lane:
         scheme_name = "_PlozzPerformance_" + self.output.name + ("_ui" if hosted else "_core")
         if hosted:
             source = project / "xcshareddata/xcschemes" / f"{target}.xcscheme"
-            tree = configure_scheme(ET.parse(source))
+            tree = configure_scheme(ET.parse(source), self.playback_config, self.fixtures)
             scheme = source.with_name(scheme_name + ".xcscheme")
         else:
             targets = {SCENARIOS[name]["target"] for name in names}
-            tree = package_scheme(targets)
+            tree = package_scheme(targets, self.playback_config, self.fixtures)
             scheme = self.root / ".swiftpm/xcode/xcshareddata/xcschemes" / f"{scheme_name}.xcscheme"
         folder = self.output / ("ui" if hosted else "core")
         folder.mkdir()
@@ -1204,6 +1341,7 @@ class Lane:
                 raise Failure("Invalid package workspace arguments.")
             _, head = self.command("source-head", ["git", "rev-parse", "HEAD"])
             sources = self.fingerprint("before")
+            self.prepare_playback_inputs(self.args.names)
             fixture_paths = {name for name in sources if name.startswith("Tests/")}
             fixtures = {name: sources[name] for name in sorted(fixture_paths)}
             environment = dict(simulator, platform=self.args.platform, architecture=os.uname().machine,
@@ -1529,6 +1667,8 @@ def main(argv=None):
     run.add_argument("--sim-id", required=True)
     run.add_argument("--suite", choices=("core", "ui", "matrix", "diagnostics", "network", "all"))
     run.add_argument("--scenario", nargs="+")
+    run.add_argument("--playback-config", type=Path)
+    run.add_argument("--fixtures", type=Path)
     run.add_argument("--timeout", type=int, default=2400)
     profile = commands.add_parser("profile", help="Profile native Home navigation on an owned tvOS simulator.")
     profile.add_argument("--platform", choices=("tvOS",), required=True)
