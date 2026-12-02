@@ -63,6 +63,9 @@ struct PlozziOSPlayerView: View {
     /// Shared by the video view and the controls so the status strip's stream
     /// rate and the diagnostics row come from one 1 Hz sampler.
     @State private var diagnosticsSampler = PlaybackDiagnosticsSampler()
+    /// Physical-network download rate for the top strip, the loading spinner and
+    /// the buffering HUD. Starts before the item resolves.
+    @State private var networkSpeed = DeviceNetworkSpeedMonitor()
     /// See the bisect note in `body`.
 
     let request: PlozziOSPlaybackRequest
@@ -118,7 +121,8 @@ struct PlozziOSPlayerView: View {
                         versionsPresented: presentsVersions,
                         onShowVersions: { presentsVersions = true },
                         onClose: { dismiss() },
-                        diagnostics: diagnosticsSampler
+                        diagnostics: diagnosticsSampler,
+                        networkSpeed: networkSpeed
                     )
                     .id(playerIdentity)
                     .id(playerIdentity)
@@ -130,6 +134,14 @@ struct PlozziOSPlayerView: View {
             }
         }
         .overlay { loadingOverlay }
+        .overlay {
+            if let viewModel, viewModel.controls.bufferState.isBuffering,
+               !viewModel.showBringUpSpinner,
+               viewModel.externalPlaybackRouteName == nil {
+                PlozziOSPlayerBufferingOverlay(networkSpeed: networkSpeed)
+                    .transition(.opacity)
+            }
+        }
         .statusBarHidden()
         .playerTouchLevelSession(isActive: viewModel?.externalPlaybackRouteName == nil)
         .overlay(alignment: .top) {
@@ -138,9 +150,11 @@ struct PlozziOSPlayerView: View {
         }
         .onAppear {
             isPresented = true
+            networkSpeed.start()
         }
         .onDisappear {
             isPresented = false
+            networkSpeed.stop()
             keyboardActions.clear()
             versionChoice.cancel()
             playbackStatus.dismiss()
@@ -385,7 +399,8 @@ struct PlozziOSPlayerView: View {
             let behavior = item.effectiveDiscPlayback(default: appModel.settings.playback.settings.discPlayback)
             PlayerLoadingOverlay(
                 viewModel: viewModel,
-                discMenuRequested: behavior == .openMenu
+                discMenuRequested: behavior == .openMenu,
+                networkSpeedText: { networkSpeed.formatted }
             )
         }
     }
@@ -705,6 +720,35 @@ private var versionItem: MediaItem {
         return {
             (try? await provider.item(id: seriesID))?.providerIDs
         }
+    }
+}
+
+/// A small, non-interactive rebuffering indicator with the same device-speed
+/// line used by the loading spinner. The full bring-up overlay already owns the
+/// center of the screen during startup, so this is only shown once playback has
+/// begun and stalls again.
+private struct PlozziOSPlayerBufferingOverlay: View {
+    let networkSpeed: DeviceNetworkSpeedMonitor
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ProgressView()
+                .tint(.white)
+                .scaleEffect(1.15)
+
+            Text(verbatim: networkSpeed.formatted)
+                .monospacedDigit()
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.white.opacity(0.8))
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Buffering"))
+        .accessibilityValue(Text(verbatim: networkSpeed.formatted))
+        .accessibilityIdentifier("player-buffering")
     }
 }
 #endif

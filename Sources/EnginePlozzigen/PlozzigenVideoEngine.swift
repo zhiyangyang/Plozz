@@ -117,6 +117,13 @@ public final class PlozzigenVideoEngine: VideoEngine, LiveChannelEngine {
     public var hasPresentedVideoFrame: Bool {
         status == .ready && engine.isSessionReady && engine.hasFirstFrameReadyForDisplay
     }
+    public var isRebuffering: Bool {
+        guard !isPaused, status == .ready, engine.hasFirstFrameReadyForDisplay else { return false }
+        switch engine.playbackPhase {
+        case .rebuffering, .stalled: return true
+        default: return false
+        }
+    }
     public func hasRenderedVideoFrame() async -> Bool {
         await engine.hasRenderedVideoFrame()
     }

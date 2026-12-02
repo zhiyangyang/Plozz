@@ -165,7 +165,7 @@ final class PlayerTemporarySpeedBoostTests: XCTestCase {
         await model.stop()
     }
 
-    func testBackgroundCancelsHoldAndForegroundKeepsSelectedSpeedPaused() async {
+    func testBackgroundCancelsHoldAndForegroundResumesSelectedSpeed() async {
         let (model, engine, preferences) = makeModel(speed: 1.5)
         await model.load()
         XCTAssertEqual(model.beginTemporarySpeedBoost(), 2)
@@ -175,8 +175,8 @@ final class PlayerTemporarySpeedBoostTests: XCTestCase {
         XCTAssertTrue(engine.isPaused)
         XCTAssertNil(model.beginTemporarySpeedBoost())
         await model.resumeAfterBackground()
-        XCTAssertTrue(engine.isPaused)
-        XCTAssertTrue(model.controls.intendsPause)
+        XCTAssertFalse(engine.isPaused)
+        XCTAssertFalse(model.controls.intendsPause)
         XCTAssertEqual(engine.speed, 1.5)
         model.endTemporarySpeedBoost()
         XCTAssertTrue(preferences.writes.isEmpty)

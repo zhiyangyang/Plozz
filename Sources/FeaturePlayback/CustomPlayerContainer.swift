@@ -743,6 +743,7 @@ final class PlayerInputViewController: UIViewController, UIGestureRecognizerDele
         if let currentSeconds = resolution.currentSeconds { model.currentSeconds = currentSeconds }
         if let bufferedSeconds = resolution.bufferedSeconds { model.bufferedSeconds = bufferedSeconds }
         if let isPaused = resolution.isPaused { model.isPaused = isPaused }
+        model.bufferState.isBuffering = engine.isRebuffering && !model.isScrubbing && !model.isPaused
 
         if resolution.shouldEvaluateSkip { evaluateSkipPresentation() }
 

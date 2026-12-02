@@ -8,16 +8,15 @@ import Foundation
 public enum PlayerStatusMetrics {
     public static let placeholder = "—"
 
-    /// The live stream rate in decimal megabytes per second. The sampler
-    /// reports bits per second, so this divides by 8,000,000 rather than by a
-    /// binary mebibyte.
-    public static func streamRate(bitsPerSecond: Double?) -> String {
-        guard let bitsPerSecond, bitsPerSecond.isFinite, bitsPerSecond > 0 else {
-            return placeholder
+    /// The device's physical-network download rate. Zero is a real reading (no
+    /// traffic), so it stays `0.0 MB/s` instead of the unavailable placeholder.
+    public static func networkRate(bytesPerSecond: Double?) -> String {  // l10n:content — technical rate, never translated
+        guard let bytesPerSecond, bytesPerSecond.isFinite, bytesPerSecond >= 0 else {
+            return "0.0 MB/s"
         }
-        let megabytes = bitsPerSecond / 8_000_000
+        let megabytes = bytesPerSecond / 1_000_000
         if megabytes < 0.1 {
-            return String(format: "%.2f MB/s", megabytes)
+            return megabytes == 0 ? "0.0 MB/s" : String(format: "%.2f MB/s", megabytes)
         }
         return String(format: "%.1f MB/s", megabytes)
     }

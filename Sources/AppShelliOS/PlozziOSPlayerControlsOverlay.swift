@@ -35,9 +35,12 @@ struct PlozziOSPlayerControlsOverlay: View {
     let versionsPresented: Bool
     let onShowVersions: () -> Void
     let onClose: () -> Void
-    /// Shared with `PlayerView` so the status strip and the diagnostics row see
-    /// the same live stream facts instead of sampling the player twice.
+    /// Shared with `PlayerView` so the status strip's stream facts and the
+    /// diagnostics row see the same sampler. The top speed itself comes from the
+    /// device monitor below.
     let diagnostics: PlaybackDiagnosticsSampler?
+    /// Physical-network download rate for the status strip and buffering HUD.
+    let networkSpeed: DeviceNetworkSpeedMonitor?
 
     @State private var controlsVisible = true
     @State private var scrubPreviewCoordinator: ScrubPreviewCoordinator?
@@ -83,7 +86,8 @@ struct PlozziOSPlayerControlsOverlay: View {
         viewModel: PlayerViewModel, keyboardActions: PlozziOSPlayerKeyboardActions,
         hasVersions: Bool, versionsPresented: Bool, onShowVersions: @escaping () -> Void,
         onClose: @escaping () -> Void,
-        diagnostics: PlaybackDiagnosticsSampler? = nil
+        diagnostics: PlaybackDiagnosticsSampler? = nil,
+        networkSpeed: DeviceNetworkSpeedMonitor? = nil
     ) {
         self.viewModel = viewModel
         self.keyboardActions = keyboardActions
@@ -92,6 +96,7 @@ struct PlozziOSPlayerControlsOverlay: View {
         self.onShowVersions = onShowVersions
         self.onClose = onClose
         self.diagnostics = diagnostics
+        self.networkSpeed = networkSpeed
         // Disc navigation can temporarily clear its overlay between scenes.
         // Recreating the transport must not reveal it without a user interaction.
         _controlsVisible = State(initialValue: !viewModel.isDiscMenuPlayback)
@@ -158,7 +163,7 @@ struct PlozziOSPlayerControlsOverlay: View {
                         VStack(spacing: 10) {
                             PlozziOSPlayerStatusStrip(
                                 title: viewModel.controls.title,
-                                sampler: diagnostics,
+                                networkSpeed: networkSpeed,
                                 usesCompactLayout: PlayerTouchLayout.usesCompactTransport(in: availableSize)
                             )
                             .playerCameraSafeRow()

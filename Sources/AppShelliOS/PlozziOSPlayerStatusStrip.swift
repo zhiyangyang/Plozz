@@ -63,17 +63,17 @@ final class PlozziOSBatteryStatus {
 /// the player chrome.
 struct PlozziOSPlayerStatusStrip: View {
     let title: String  // l10n:content — provider-supplied media title, never translated
-    /// A fixed rate for previews/tests. Production passes `sampler` instead so
-    /// only this strip observes the one-second diagnostics updates.
-    var streamBitsPerSecond: Double?
-    var sampler: PlaybackDiagnosticsSampler?
+    /// Production passes the monitor so only this strip observes the one-second
+    /// samples. Fixed values keep previews and tests deterministic.
+    var networkSpeed: DeviceNetworkSpeedMonitor?
+    var fixedBytesPerSecond: Double?
     var usesCompactLayout = false
 
     @State private var battery = PlozziOSBatteryStatus()
 
-    private var resolvedStreamRate: Double? {
-        if let streamBitsPerSecond { return streamBitsPerSecond }
-        return sampler?.latest?.observedBitrate
+    private var resolvedBytesPerSecond: Double? {
+        if let fixedBytesPerSecond { return fixedBytesPerSecond }
+        return networkSpeed?.bytesPerSecond
     }
 
     var body: some View {
@@ -84,11 +84,13 @@ struct PlozziOSPlayerStatusStrip: View {
                         .monospacedDigit()
                         .accessibilityIdentifier("player-status-time")
                     if !usesCompactLayout {
-                        Text(PlayerStatusMetrics.streamRate(bitsPerSecond: resolvedStreamRate))
+                        Text(PlayerStatusMetrics.networkRate(bytesPerSecond: resolvedBytesPerSecond))
                             .monospacedDigit()
                             .foregroundStyle(.white.opacity(0.72))
                             .accessibilityLabel(Text("Network speed"))
-                            .accessibilityValue(Text(PlayerStatusMetrics.streamRate(bitsPerSecond: resolvedStreamRate)))
+                            .accessibilityValue(
+                                Text(PlayerStatusMetrics.networkRate(bytesPerSecond: resolvedBytesPerSecond))
+                            )
                             .accessibilityIdentifier("player-status-rate")
                     }
                 }

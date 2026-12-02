@@ -19,6 +19,7 @@ public struct LoadingMessagesView: View {
     private let spinnerTint: Color?
     private let messageColor: Color
     private let showsMessages: Bool
+    private let networkSpeedText: String?
 
     /// - Parameters:
     ///   - messages: the message set to cycle (defaults to the playful set).
@@ -28,6 +29,7 @@ public struct LoadingMessagesView: View {
     ///   - spinnerScale: scale applied to the `ProgressView`.
     ///   - spinnerTint: optional spinner tint (e.g. white over a dark player).
     ///   - messageColor: message text colour.
+    ///   - networkSpeedText: current device download rate, shown under the spinner.
     public init(
         messages: [LoadingMessage] = LoadingMessage.playfulDefaults,
         initialDelay: TimeInterval = LoadingMessageSequencer.defaultInitialDelay,
@@ -35,7 +37,8 @@ public struct LoadingMessagesView: View {
         spinnerScale: CGFloat = 1.5,
         spinnerTint: Color? = nil,
         messageColor: Color = .secondary,
-        showsMessages: Bool = true
+        showsMessages: Bool = true,
+        networkSpeedText: String? = nil
     ) {
         _model = State(initialValue: LoadingMessageModel(
             sequencer: LoadingMessageSequencer(
@@ -48,13 +51,26 @@ public struct LoadingMessagesView: View {
         self.spinnerTint = spinnerTint
         self.messageColor = messageColor
         self.showsMessages = showsMessages
+        self.networkSpeedText = networkSpeedText
     }
 
     public var body: some View {
         VStack(spacing: 28) {
-            ProgressView()
-                .scaleEffect(spinnerScale)
-                .tint(spinnerTint)
+            VStack(spacing: 10) {
+                ProgressView()
+                    .scaleEffect(spinnerScale)
+                    .tint(spinnerTint)
+
+                if let networkSpeedText {
+                    Text(verbatim: networkSpeedText)
+                        .monospacedDigit()
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(messageColor.opacity(0.72))
+                        .accessibilityLabel(Text("Network speed"))
+                        .accessibilityValue(Text(verbatim: networkSpeedText))
+                        .accessibilityIdentifier("player-loading-network-speed")
+                }
+            }
 
             // Reserve a stable slot so the spinner doesn't jump when a message
             // appears; the message cross-fades within it.

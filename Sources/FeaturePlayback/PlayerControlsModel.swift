@@ -8,6 +8,16 @@ import CoreUI
 
 @MainActor
 @Observable
+public final class PlaybackBufferState {
+    /// True while the engine is waiting for network data during requested
+    /// playback. A separate facet keeps the large controls model's observable
+    /// surface from growing for one transient flag.
+    public var isBuffering = false
+    public init() {}
+}
+
+@MainActor
+@Observable
 public final class PlayerUpscalingModel {
     public var selection: VideoUpscaling = .default
     public var isAvailable = false
@@ -438,6 +448,9 @@ public final class PlayerControlsModel {
     public var intendsPause: Bool = false
     /// True while a committed seek is resolving, so the overlay can show a spinner.
     public var isSeeking: Bool = false
+    /// Rebuffering state, kept as a facet so the controls model's tracked
+    /// mutable surface does not grow for one transient flag.
+    public let bufferState = PlaybackBufferState()
 
     /// True while the view model is actively re-asserting playback after a
     /// committed seek (the post-seek "did it actually resume?" recovery loop).

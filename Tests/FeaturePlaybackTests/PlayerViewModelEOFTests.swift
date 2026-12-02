@@ -2125,7 +2125,7 @@ final class PlayerViewModelEOFTests: XCTestCase {
         XCTAssertEqual(checkpoints.onlyCall?.percent, 25)
     }
 
-    func testTransientInactivityPreservesPlatformPlaybackPolicyWithoutReload() async {
+    func testTransientInactivityResumesPlaybackWithoutReload() async {
         let (viewModel, engine, provider) = makeViewModel()
         await viewModel.load()
 
@@ -2134,10 +2134,10 @@ final class PlayerViewModelEOFTests: XCTestCase {
         await viewModel.resumeAfterBackground()
 
         XCTAssertEqual(engine.reloadAfterForegroundCount, 0)
-        XCTAssertTrue(engine.isPaused)
+        XCTAssertFalse(engine.isPaused, "A transient inactive round-trip resumes playback.")
+        XCTAssertFalse(viewModel.controls.intendsPause)
         await viewModel.stop()
     }
-
 
     func testTransientInactivityDoesNotResumeAnExplicitPause() async {
         let (viewModel, engine, _) = makeViewModel()
@@ -2150,6 +2150,19 @@ final class PlayerViewModelEOFTests: XCTestCase {
         XCTAssertTrue(engine.isPaused)
         XCTAssertTrue(viewModel.controls.intendsPause)
         XCTAssertEqual(engine.reloadAfterForegroundCount, 0)
+        await viewModel.stop()
+    }
+
+    func testPauseWhileBackgroundedDoesNotResumeOnForeground() async {
+        let (viewModel, engine, _) = makeViewModel()
+        await viewModel.load()
+
+        viewModel.didEnterBackground()
+        viewModel.setPaused(true)
+        await viewModel.resumeAfterBackground()
+
+        XCTAssertTrue(engine.isPaused)
+        XCTAssertTrue(viewModel.controls.intendsPause)
         await viewModel.stop()
     }
 
@@ -2166,11 +2179,11 @@ final class PlayerViewModelEOFTests: XCTestCase {
 
         XCTAssertEqual(engine.reloadAfterForegroundCount, 1)
         XCTAssertEqual(engine.currentTime, 30)
-        XCTAssertTrue(engine.isPaused)
+        XCTAssertFalse(engine.isPaused, "Foreground recovery resumes the preserved playback.")
         await viewModel.stop()
     }
 
-    func testForegroundReturnReloadsOnceAndRemainsPaused() async {
+    func testForegroundReturnReloadsOnceAndResumesPlayback() async {
         let (viewModel, engine, provider) = makeViewModel()
         await viewModel.load()
         engine.currentTime = 30
@@ -2182,13 +2195,13 @@ final class PlayerViewModelEOFTests: XCTestCase {
 
         XCTAssertEqual(engine.reloadAfterForegroundCount, 1)
         XCTAssertEqual(engine.currentTime, 30)
-        XCTAssertTrue(engine.isPaused)
-        XCTAssertTrue(viewModel.controls.isPaused)
+        XCTAssertFalse(engine.isPaused)
+        XCTAssertFalse(viewModel.controls.isPaused)
         let reports = await provider.reports
-        XCTAssertEqual(reports.map(\.event.rawValue), ["start", "pause"])
+        XCTAssertEqual(reports.map(\.event.rawValue), ["start", "pause", "unpause"])
     }
 
-    func testBackgroundDuringBringUpReportsPausedStartBeforeRecovery() async {
+    func testBackgroundDuringBringUpResumesWhenPlaybackWasRequested() async {
         let (viewModel, engine, provider) = makeViewModel()
 
         XCTAssertTrue(viewModel.wantsForegroundDisplayAwake)
@@ -2199,15 +2212,12 @@ final class PlayerViewModelEOFTests: XCTestCase {
         for _ in 0..<10 { await Task.yield() }
 
         XCTAssertEqual(engine.reloadAfterForegroundCount, 1)
-        XCTAssertTrue(engine.isPaused)
-        let reports = await provider.reports
-        XCTAssertEqual(reports.map(\.event.rawValue), ["start"])
-        XCTAssertEqual(reports.first?.progress.isPaused, true)
-        XCTAssertFalse(viewModel.wantsForegroundDisplayAwake,
-                       "Foreground recovery must not invent an explicit resume")
-        viewModel.setPaused(false)
         XCTAssertFalse(engine.isPaused)
-        XCTAssertTrue(viewModel.wantsForegroundDisplayAwake)
+        let reports = await provider.reports
+        XCTAssertEqual(reports.map(\.event.rawValue), ["start", "unpause"])
+        XCTAssertEqual(reports.first?.progress.isPaused, true)
+        XCTAssertTrue(viewModel.wantsForegroundDisplayAwake,
+                      "Foreground recovery resumes when playback was requested before bring-up")
         await viewModel.stop()
     }
 

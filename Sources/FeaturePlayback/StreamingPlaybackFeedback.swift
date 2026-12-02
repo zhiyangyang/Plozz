@@ -10,10 +10,22 @@ struct StreamingPlaybackLoadingView: View {
     let transcoding: Bool
     let h264Fallback: Bool
     let hevcFallback: Bool
+    var networkSpeedText: String? = nil
 
     var body: some View {
         VStack(spacing: 12) {
-            ProgressView().tint(.white)
+            VStack(spacing: 8) {
+                ProgressView().tint(.white)
+                if let networkSpeedText {
+                    Text(verbatim: networkSpeedText)
+                        .monospacedDigit()
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .accessibilityLabel(Text("Network speed"))
+                        .accessibilityValue(Text(verbatim: networkSpeedText))
+                        .accessibilityIdentifier("player-loading-network-speed")
+                }
+            }
             Text(phase.message(
                 provider: provider, transcoding: transcoding,
                 usingH264Fallback: h264Fallback, usingHEVCFallback: hevcFallback

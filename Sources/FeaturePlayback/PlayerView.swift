@@ -11,26 +11,34 @@ import CoreUI
 public struct PlayerLoadingOverlay: View {
     private let viewModel: PlayerViewModel?
     private let discMenuRequested: Bool
+    private let networkSpeedText: (() -> String)?
 
-    public init(viewModel: PlayerViewModel?, discMenuRequested: Bool = false) {
+    public init(
+        viewModel: PlayerViewModel?, discMenuRequested: Bool = false,
+        networkSpeedText: (() -> String)? = nil
+    ) {
         self.viewModel = viewModel
         self.discMenuRequested = discMenuRequested
+        self.networkSpeedText = networkSpeedText
     }
 
     public var body: some View {
         if viewModel?.showBringUpSpinner ?? true {
+            let speedText = networkSpeedText?()
             if let viewModel, let options = viewModel.streamingOptions, options.quality != .original {
                 StreamingPlaybackLoadingView(
                     options: options, provider: viewModel.streamingProviderName,
                     phase: viewModel.streamingPreparation, transcoding: viewModel.streamingIsTranscoding,
                     h264Fallback: viewModel.streamingUsedH264Fallback,
-                    hevcFallback: viewModel.streamingUsedHEVCFallback
+                    hevcFallback: viewModel.streamingUsedHEVCFallback,
+                    networkSpeedText: speedText
                 )
                 .transition(.opacity)
             } else {
                 LoadingMessagesView(
                     spinnerTint: .white, messageColor: .white.opacity(0.85),
-                    showsMessages: !discMenuRequested && viewModel?.isDiscMenuPlayback != true
+                    showsMessages: !discMenuRequested && viewModel?.isDiscMenuPlayback != true,
+                    networkSpeedText: speedText
                 )
                 .accessibilityIdentifier("player-loading")
                 .ignoresSafeArea()

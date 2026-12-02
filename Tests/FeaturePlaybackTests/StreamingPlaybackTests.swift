@@ -655,8 +655,8 @@ final class StreamingPlaybackTests: XCTestCase {
         model.didEnterBackground()
         await model.resumeAfterBackground()
         XCTAssertEqual(engine.currentTime, 123)
-        XCTAssertTrue(engine.isPaused)
-        XCTAssertTrue(model.controls.intendsPause)
+        XCTAssertFalse(engine.isPaused)
+        XCTAssertFalse(model.controls.intendsPause)
         XCTAssertEqual(model.phase, .ready)
         await model.stop()
     }

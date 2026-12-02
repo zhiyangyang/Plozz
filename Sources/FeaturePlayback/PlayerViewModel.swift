@@ -563,6 +563,11 @@ public final class PlayerViewModel {
     @ObservationIgnored var streamingSessionMaintenance = StreamingSessionMaintenance()
     @ObservationIgnored private var systemResumeTask: Task<Void, Never>?
     @ObservationIgnored private var isInBackground = false
+    #if os(iOS)
+    /// Whether playback was actually rolling when the scene suspended, so a
+    /// return to the foreground can resume it. Cleared by an explicit pause.
+    @ObservationIgnored private var resumeOnForeground = false
+    #endif
     /// Owns manual + automatic remote-subtitle acquisition (search / download /
     /// post-download poll). Set at the end of `init` (needs `self` as its host).
     private var subtitleAcquisition: RemoteSubtitleAcquisition!
@@ -2417,11 +2422,11 @@ public final class PlayerViewModel {
     /// Handles the app leaving the foreground (TV Home button, sleep, or app
     /// switcher) — a path that never fires the view's `onDisappear`/`stop()`. It
     /// first takes a durable checkpoint at the **live** position (while still
-    /// playing, so the checkpoint guard passes), then **pauses** the engine so audio
+    /// playing, so the checkpoint guard passes), then pauses the engine so audio
     /// doesn't keep decoding/playing in the background until the OS suspends the
-    /// process. Deliberately one-way: returning to the foreground leaves playback
-    /// paused so the user resumes intentionally, rather than audio springing back
-    /// to life on its own.
+    /// process. On iOS the resume intent is remembered: a return to the foreground
+    /// resumes playback that was rolling, while an explicit pause stays paused.
+    /// tvOS keeps the original one-way policy.
     public func suspendForBackground() {
         endTemporarySpeedBoost()
         progressReporter.emitCheckpoint(includingPaused: true)
@@ -2441,14 +2446,22 @@ public final class PlayerViewModel {
             return
         }
         #endif
+        #if os(iOS)
+        let wasPlaying = intendsPlayback
+        #endif
         foregroundReload.captureBeforeSuspension()
         // Key off intent, not `engine.isPaused`: if we mean to be playing (even
         // while the engine is mid post-seek settle), pause for real — this also
         // routes through `cancelResumeConfirm()` so a recovery loop can't wake the
         // engine back up as the app suspends.
         if intendsPlayback {
-            applyPaused(true, origin: "scene-suspension")
+            applyPaused(true, origin: "scene-suspension", keepsForegroundResume: true)
         }
+        #if os(iOS)
+        // Preserve the intent across inactive → background: the second callback
+        // sees an already-paused engine, so it must not erase the first snapshot.
+        if wasPlaying { resumeOnForeground = true }
+        #endif
     }
 
     /// Marks a genuine tvOS background entry. AetherEngine intentionally tears
@@ -2462,20 +2475,32 @@ public final class PlayerViewModel {
         nowPlaying?.refresh()
     }
 
-    /// Restores an engine after a real background round-trip while preserving the
-    /// user's paused state. No provider re-resolve or playback lifecycle report is
-    /// emitted: Plex, Jellyfin, and file-share sources all recover through the same
-    /// engine seam at their existing position and session URL. Driven by
-    /// ``ForegroundReloadCoordinator``.
+    /// Restores an engine after a real background round-trip. On iOS, playback
+    /// that was rolling when the scene left the foreground resumes after the
+    /// engine is rebuilt. An explicit pause before or during the suspension wins,
+    /// and tvOS keeps its existing "return paused" policy.
     public func resumeAfterBackground() async {
         if foregroundReload.captureCoalescedBackground() {
             suspendForBackground()
         }
+        #if os(iOS)
+        let shouldResume = resumeOnForeground
+        resumeOnForeground = false
+        #endif
         isInBackground = false
         HandoffDiagnostics.emit(
             "session FOREGROUND vm=\(instanceID) pausedIntent=\(!intendsPlayback) loading=\(phase == .loading)"
         )
         await foregroundReload.resume()
+        #if os(iOS)
+        if shouldResume, !didStop, !didReachNaturalEnd, !intendsPlayback {
+            if case .failed = phase {
+                // Recovery failed; leave the failure UI in charge.
+            } else {
+                applyPaused(false, origin: "foreground-resume")
+            }
+        }
+        #endif
         nowPlaying?.refresh()
     }
 
@@ -2651,8 +2676,17 @@ public final class PlayerViewModel {
     }
 
     @discardableResult
-    private func applyPaused(_ paused: Bool, origin: String) -> Bool {
+    private func applyPaused(
+        _ paused: Bool, origin: String, keepsForegroundResume: Bool = false
+    ) -> Bool {
         guard !didStop, !didReachNaturalEnd else { return false }
+        #if os(iOS)
+        if paused, !keepsForegroundResume {
+            // Any explicit pause (transport, Control Center, system stop) means
+            // the viewer does not want the scene return to start audio again.
+            resumeOnForeground = false
+        }
+        #endif
         HandoffDiagnostics.emit(
             "session PLAYBACK_INTENT vm=\(instanceID) origin=\(origin)"
                 + " fromPaused=\(!intendsPlayback) paused=\(paused) loading=\(phase == .loading)"
@@ -3140,7 +3174,7 @@ extension PlayerViewModel: SeekScrubCoordinatorHost {
     var seekEngine: any VideoEngine { engine }
     var seekIntendsPlayback: Bool { intendsPlayback }
     var seekDidStop: Bool { didStop }
-    func seekApplyPaused(_ paused: Bool) { applyPaused(paused, origin: "seek") }
+    func seekApplyPaused(_ paused: Bool) { applyPaused(paused, origin: "seek", keepsForegroundResume: true) }
     func seekDidSettle() {}
 }
 

@@ -13,18 +13,6 @@ final class PlayerStatusMetricsTests: XCTestCase {
         utc.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: hour, minute: minute))!
     }
 
-    func testStreamRateUsesDecimalMegabytesPerSecond() {
-        XCTAssertEqual(PlayerStatusMetrics.streamRate(bitsPerSecond: nil), "—")
-        XCTAssertEqual(PlayerStatusMetrics.streamRate(bitsPerSecond: 0), "—")
-        XCTAssertEqual(PlayerStatusMetrics.streamRate(bitsPerSecond: -1), "—")
-        // 9.8 Mbps is 1.225 MB/s.
-        XCTAssertEqual(PlayerStatusMetrics.streamRate(bitsPerSecond: 9_800_000), "1.2 MB/s")
-        // 238.4 Mbps is the reference image's 29.8 MB/s.
-        XCTAssertEqual(PlayerStatusMetrics.streamRate(bitsPerSecond: 238_400_000), "29.8 MB/s")
-        // Low-rate audio stays readable instead of rounding to 0.0.
-        XCTAssertEqual(PlayerStatusMetrics.streamRate(bitsPerSecond: 320_000), "0.04 MB/s")
-    }
-
     func testClockFollowsTheLocaleClockSetting() {
         let noon = date(hour: 17, minute: 26)
         XCTAssertEqual(

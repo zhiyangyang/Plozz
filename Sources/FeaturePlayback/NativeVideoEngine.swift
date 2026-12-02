@@ -43,6 +43,11 @@ public final class NativeVideoEngine: VideoEngine {
         #endif
     }
 
+    public var isRebuffering: Bool {
+        guard !isPaused, status == .ready, let player else { return false }
+        return player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+    }
+
     public var currentTime: TimeInterval {
         guard let seconds = player?.currentTime().seconds, seconds.isFinite else { return 0 }
         return max(0, seconds)

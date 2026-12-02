@@ -284,6 +284,11 @@ public protocol VideoEngine: AnyObject {
     /// rather than being forced to implement it.
     var bufferedPosition: TimeInterval { get }
 
+    /// The engine is waiting for network data while playback is requested.
+    /// Drives the small buffering HUD; defaulted to `false` for engines without
+    /// a rebuffering signal.
+    var isRebuffering: Bool { get }
+
     /// Live decode/render telemetry (dropped frames, observed FPS, bitrate) for
     /// the diagnostics overlay. Engines backed by `AVPlayer` return `nil` (the
     /// sampler reads the access log instead); non-native engines (Plozzigen)
@@ -514,6 +519,7 @@ public extension VideoEngine {
     var preventsDisplaySleep: Bool { !isPaused }
     var hasPresentedVideoFrame: Bool { false }
     var isPlaybackPositionReady: Bool { status == .ready }
+    var isRebuffering: Bool { false }
 
     /// Default kinded-seek forwards to the unkinded variant, so existing
     /// engines that only know one seek mode keep working unchanged.
