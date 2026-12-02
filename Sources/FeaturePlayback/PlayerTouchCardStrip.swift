@@ -351,12 +351,21 @@ public struct PlayerTouchScrubBar: View {
             )
         }
         .frame(height: Self.touchTargetHeight)
+        .accessibilityValue(Text(verbatim: accessibilityValue))
         .onChange(of: isDragging) { _, dragging in
             if !dragging, isTouching {
                 isTouching = false
                 onScrubbingChanged(false)
             }
         }
+    }
+
+    /// Percent of the title for accessibility and UI tests; the bar itself has
+    /// no visible thumb to read.
+    private var accessibilityValue: String {
+        guard duration.isFinite, duration > 0, currentSeconds.isFinite else { return "" }
+        let fraction = min(max(currentSeconds / duration, 0), 1)
+        return "\(Int((fraction * 100).rounded()))%"
     }
 }
 

@@ -63,6 +63,21 @@ final class PlayerGestureInteractionTests: XCTestCase {
                       "The retained timeline must still perform its real scrubbing action.")
     }
 
+    func testHorizontalDragOnVideoSeeksTheTimeline() {
+        if app.buttons["Pause"].exists { app.buttons["Pause"].tap() }
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5), app.debugDescription)
+        let scrubBar = app.otherElements["player-timeline-scrubber"]
+        XCTAssertTrue(scrubBar.waitForExistence(timeout: 5), app.debugDescription)
+        let before = scrubBar.value as? String
+        XCTAssertNotNil(before, "The scrub bar must expose the playhead percentage")
+
+        point(x: 0.35, y: 0.3).press(forDuration: 0.15, thenDragTo: point(x: 0.7, y: 0.3))
+
+        let changed = NSPredicate(format: "value != %@", before ?? "")
+        expectation(for: changed, evaluatedWith: scrubBar)
+        waitForExpectations(timeout: 5)
+    }
+
     func testSingleTapRevealsControlsAndNativeButtonsDoNotBecomeShortcuts() {
         let currentTime = app.buttons["player-timeline-current-time"]
         XCTAssertEqual(currentTime.label, "Elapsed time")

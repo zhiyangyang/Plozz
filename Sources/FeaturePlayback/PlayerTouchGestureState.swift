@@ -13,6 +13,14 @@ public struct PlayerTouchSkipFeedback: Equatable, Sendable {
     public var direction: PlayerTouchSkipDirection { seconds < 0 ? .backward : .forward }
 }
 
+/// The video-area drag's destination, with the strings the HUD shows.
+public struct PlayerTouchSeekFeedback: Equatable, Sendable {
+    public let target: TimeInterval
+    public let delta: TimeInterval
+    public let targetText: String
+    public let deltaText: String
+}
+
 public enum PlayerTouchLevel: Equatable, Sendable {
     case brightness, volume
 
@@ -90,6 +98,7 @@ struct PlayerTouchLevelDrag {
 @Observable
 public final class PlayerTouchGestureState {
     public private(set) var skip: PlayerTouchSkipFeedback?
+    public private(set) var seek: PlayerTouchSeekFeedback?
     public private(set) var boostRate: Double?
     public var isPinching = false
     public private(set) var level: PlayerTouchLevelFeedback?
@@ -100,12 +109,15 @@ public final class PlayerTouchGestureState {
 
     public init() {}
 
-    public var isActive: Bool { skip != nil || boostRate != nil || isPinching || level != nil }
+    public var isActive: Bool {
+        skip != nil || seek != nil || boostRate != nil || isPinching || level != nil
+    }
 
     public func showLevel(
         _ kind: PlayerTouchLevel, value: Double?, overshoot: Double = 0, isDirectInteraction: Bool = false
     ) {
         clearSkip()
+        clearSeek()
         clearLevel()
         level = PlayerTouchLevelFeedback(
             kind: kind, value: value, overshoot: overshoot, isDragging: true, isDirectInteraction: isDirectInteraction
@@ -143,6 +155,7 @@ public final class PlayerTouchGestureState {
         let delta = target - start
         guard delta != 0 else { return nil }
         clearLevel()
+        clearSeek()
         let previous = skip?.seconds ?? 0
         let accumulated = previous.sign == delta.sign ? previous + delta : delta
         pulse &+= 1
@@ -159,8 +172,23 @@ public final class PlayerTouchGestureState {
 
     public func showBoost(rate: Double?) {
         clearSkip()
+        clearSeek()
         if rate != nil { clearLevel() }
         boostRate = rate
+    }
+
+    public func showSeek(
+        target: TimeInterval, delta: TimeInterval, targetText: String, deltaText: String
+    ) {
+        clearSkip()
+        clearLevel()
+        seek = PlayerTouchSeekFeedback(
+            target: target, delta: delta, targetText: targetText, deltaText: deltaText
+        )
+    }
+
+    public func clearSeek() {
+        seek = nil
     }
 
     public func clearSkip() {
@@ -171,6 +199,7 @@ public final class PlayerTouchGestureState {
 
     public func cancel() {
         clearSkip()
+        clearSeek()
         clearLevel()
         boostRate = nil
         isPinching = false

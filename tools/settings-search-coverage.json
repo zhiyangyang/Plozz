@@ -764,6 +764,11 @@
       "reason": "Reviewed setting; behavior is covered by its owning component tests.",
       "covered_by": []
     },
+    "Sources/AppShelliOS/PlozziOSSettingsView.swift|PlozziOSPlaybackSettingsView|body|Toggle|\"Show preview while scrubbing\"": {
+      "count": 1,
+      "reason": "Reviewed setting; the defaults, per-profile round trip and legacy decode are covered by CoreModelsTests.ScrubPreviewSettingsTests.",
+      "covered_by": []
+    },
     "Sources/AppShelliOS/PlozziOSSettingsView.swift|PlozziOSPlaybackSettingsView|body|Toggle|\"Volume and brightness gestures\"": {
       "count": 1,
       "reason": "Reviewed setting; behavior is covered by its owning component tests.",

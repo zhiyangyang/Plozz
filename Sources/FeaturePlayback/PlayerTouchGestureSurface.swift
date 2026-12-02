@@ -24,6 +24,10 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
     let onSkip: (PlayerTouchSkipDirection) -> Void
     let onBoostChanged: (Bool) -> Void
     let onZoom: (Bool) -> Void
+    let onSeekBegan: () -> Void
+    let onSeekChanged: (Double) -> Void
+    let onSeekEnded: () -> Void
+    let onSeekCancelled: () -> Void
     let onGestureStarted: () -> Void
 
     public init(
@@ -35,6 +39,10 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
         onSkip: @escaping (PlayerTouchSkipDirection) -> Void,
         onBoostChanged: @escaping (Bool) -> Void,
         onZoom: @escaping (Bool) -> Void,
+        onSeekBegan: @escaping () -> Void = {},
+        onSeekChanged: @escaping (Double) -> Void = { _ in },
+        onSeekEnded: @escaping () -> Void = {},
+        onSeekCancelled: @escaping () -> Void = {},
         onGestureStarted: @escaping () -> Void
     ) {
         self.state = state
@@ -49,6 +57,10 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
         self.onSkip = onSkip
         self.onBoostChanged = onBoostChanged
         self.onZoom = onZoom
+        self.onSeekBegan = onSeekBegan
+        self.onSeekChanged = onSeekChanged
+        self.onSeekEnded = onSeekEnded
+        self.onSeekCancelled = onSeekCancelled
         self.onGestureStarted = onGestureStarted
     }
 
@@ -88,6 +100,8 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
         private let ownsLevelControl: Bool
         private var levelDrag: PlayerTouchLevelDrag?
         private var directLevelFrame: CGRect?
+        private var seeking = false
+        private var panAxis: PlayerTouchSeekDrag.Axis?
 
         init(_ owner: PlayerTouchGestureSurface, sharedLevelControl: PlayerTouchLevelControl?) {
             self.owner = owner
@@ -123,8 +137,10 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
             let enabled = owner.shortcutsEnabled && owner.isActive && !UIAccessibility.isVoiceOverRunning
             hold.isEnabled = enabled && owner.canBoost
             pinch.isEnabled = enabled && owner.canZoom
-            pan.isEnabled = owner.levelsEnabled && owner.isActive && !UIAccessibility.isVoiceOverRunning
-            indicatorPress.isEnabled = pan.isEnabled
+            let seekEnabled = owner.shortcutsEnabled && owner.canSeek
+            pan.isEnabled = owner.isActive && !UIAccessibility.isVoiceOverRunning
+                && (seekEnabled || owner.levelsEnabled)
+            indicatorPress.isEnabled = owner.levelsEnabled && owner.isActive && !UIAccessibility.isVoiceOverRunning
             if !enabled {
                 cancelPendingTap()
                 finishHold()
@@ -136,6 +152,12 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
         func cancel(restoringBrightness: Bool = false) {
             cancelPendingTap()
             finishHold()
+            if seeking {
+                seeking = false
+                panAxis = nil
+                owner.onSeekCancelled()
+            }
+            panAxis = nil
             levelDrag = nil
             directLevelFrame = nil
             if ownsLevelControl || restoringBrightness {
@@ -200,16 +222,16 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
 
         public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard gestureRecognizer === pan || gestureRecognizer === indicatorPress else { return true }
-            guard owner.levelsEnabled, owner.isActive, !UIAccessibility.isVoiceOverRunning,
+            guard owner.isActive, !UIAccessibility.isVoiceOverRunning,
                   let view = gestureRecognizer.view else { return false }
             if gestureRecognizer === indicatorPress {
-                guard let window = view.window else { return false }
+                guard owner.levelsEnabled, let window = view.window else { return false }
                 return canAdjustIndicator(at: indicatorPress.location(in: window))
             }
-            let movement = pan.translation(in: view)
-            let startX = pan.location(in: view).x - movement.x
-            return abs(movement.y) > abs(movement.x) * 1.25
-                && PlayerTouchLevelDrag.kind(at: Double(startX), width: Double(view.bounds.width)) != nil
+            // Let the pan begin for either mode; the axis is decided from the
+            // translation afterwards. Deciding here failed on short drags,
+            // because UIKit asks before it has accumulated enough translation.
+            return (owner.shortcutsEnabled && owner.canSeek) || owner.levelsEnabled
         }
 
         private func canAdjustIndicator(at point: CGPoint) -> Bool {
@@ -220,22 +242,74 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
 
         @objc private func panned(_ gesture: UIPanGestureRecognizer) {
             guard let view = gesture.view else { return }
-            let movement = gesture.translation(in: view)
             switch gesture.state {
             case .began:
-                guard let kind = PlayerTouchLevelDrag.kind(
-                    at: Double(gesture.location(in: view).x - movement.x), width: Double(view.bounds.width)
-                ) else { return }
-                beginLevel(kind, in: view)
-                updateLevel(translationY: Double(movement.y), in: view)
+                panAxis = nil
+                advancePan(gesture, in: view)
             case .changed:
-                updateLevel(translationY: Double(movement.y), in: view)
+                advancePan(gesture, in: view)
             case .ended, .cancelled, .failed:
-                if gesture.state == .ended { updateLevel(translationY: Double(movement.y), in: view) }
-                finishLevelInteraction()
+                advancePan(gesture, in: view)
+                if seeking {
+                    if gesture.state == .ended {
+                        owner.onSeekEnded()
+                    } else {
+                        owner.onSeekCancelled()
+                    }
+                    seeking = false
+                } else {
+                    finishLevelInteraction()
+                }
+                panAxis = nil
             default:
                 break
             }
+        }
+
+        private func advancePan(_ gesture: UIPanGestureRecognizer, in view: UIView) {
+            let movement = gesture.translation(in: view)
+            if panAxis == nil {
+                guard let axis = PlayerTouchSeekDrag.axis(
+                    translation: CGSize(width: movement.x, height: movement.y),
+                    canSeek: owner.shortcutsEnabled && owner.canSeek,
+                    levelsEnabled: owner.levelsEnabled
+                ) else { return }
+                panAxis = axis
+                switch axis {
+                case .horizontal:
+                    beginSeek()
+                case .vertical:
+                    if let kind = PlayerTouchLevelDrag.kind(
+                        at: Double(gesture.location(in: view).x - movement.x),
+                        width: Double(view.bounds.width)
+                    ) {
+                        beginLevel(kind, in: view)
+                    }
+                }
+            }
+            if seeking {
+                updateSeek(gesture, in: view)
+            } else {
+                updateLevel(translationY: Double(movement.y), in: view)
+            }
+        }
+
+        private func beginSeek() {
+            cancelPendingTap()
+            finishHold()
+            owner.state.clearSkip()
+            owner.state.clearLevel()
+            owner.state.clearSeek()
+            owner.onGestureStarted()
+            seeking = true
+            owner.onSeekBegan()
+        }
+
+        private func updateSeek(_ gesture: UIPanGestureRecognizer, in view: UIView) {
+            let fraction = PlayerTouchSeekDrag.fraction(
+                translationX: gesture.translation(in: view).x, width: view.bounds.width
+            )
+            owner.onSeekChanged(fraction)
         }
 
         @objc private func adjustedIndicator(_ gesture: UILongPressGestureRecognizer) {
@@ -312,7 +386,9 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
             directLevelFrame = nil
             levelControl.endVolume()
             owner.state.showLevel(kind, value: nil)
-            owner.state.finishLevel()
+            // Keep the "unavailable" pill up for the rest of the drag; the pan's
+            // end (or the surface's cancel) calls finishLevel and starts the
+            // usual dismissal timer. Finishing here hid it mid-gesture.
         }
 
         @objc private func held(_ gesture: UILongPressGestureRecognizer) {
@@ -411,6 +487,24 @@ struct PlayerTouchGestureFeedbackContent: View {
                 .accessibilityIdentifier("player-gesture-skip-pill")
                 .position(x: geometry.size.width * (skip.direction == .backward ? 0.22 : 0.78),
                           y: geometry.size.height / 2)
+                .environment(\.layoutDirection, .leftToRight)
+            }
+            if let seek = state.seek {
+                HStack(spacing: 8) {
+                    Image(systemName: seek.delta < 0 ? "backward.fill" : "forward.fill")
+                        .accessibilityHidden(true)
+                    Text(verbatim: seek.targetText)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(verbatim: seek.deltaText)
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+                .modifier(PlayerTouchFeedbackPill())
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("player-gesture-seek-pill")
+                .position(x: geometry.size.width / 2, y: geometry.size.height * 0.3)
                 .environment(\.layoutDirection, .leftToRight)
             }
             if let rate = state.boostRate {

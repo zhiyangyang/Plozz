@@ -52,6 +52,9 @@ struct PlozziOSPlayerControlsOverlay: View {
     @State private var autoHideTask: Task<Void, Never>?
     @State private var touchGestures = PlayerTouchGestureState()
     @State private var availableSize: CGSize = .zero
+    /// Playback position when the video-area seek drag began; nil when no drag
+    /// is in flight.
+    @State private var seekDragBase: TimeInterval?
     /// The Skip button's interactive frame, measured in the touch surface's space
     /// so taps on it never become a ±skip shortcut or pair into a double-tap.
     @State private var skipButtonFrame: CGRect?
@@ -63,6 +66,10 @@ struct PlozziOSPlayerControlsOverlay: View {
     private var allowsAutoHide: Bool {
         let mode = playbackSettings?.settings.controlsAutoHide ?? PlaybackSettings.default.controlsAutoHide
         return mode.allowsHiding(paused: viewModel.controls.intendsPause) && !voiceOver && !switchControl
+    }
+    private var scrubPreviewEnabled: Bool {
+        playbackSettings?.settings.scrubPreviewEnabled
+            ?? PlaybackSettings.default.scrubPreviewEnabled
     }
     @StateObject private var pictureInPicture = PlozziOSPictureInPictureController()
 
@@ -108,6 +115,10 @@ struct PlozziOSPlayerControlsOverlay: View {
                 onZoom: { fillsScreen in
                     viewModel.controls.videoZoom.setPinchZoom(fillsScreen: fillsScreen)
                 },
+                onSeekBegan: beginSeekGesture,
+                onSeekChanged: updateSeekGesture,
+                onSeekEnded: endSeekGesture,
+                onSeekCancelled: cancelSeekGesture,
                 onGestureStarted: beginTouchInteraction
             )
             .ignoresSafeArea()
@@ -150,7 +161,8 @@ struct PlozziOSPlayerControlsOverlay: View {
                     Spacer(minLength: 0)
                     PlozziOSPlayerTransport(
                         viewModel: viewModel,
-                        showsTransport: controlsVisible || touchGestures.skip != nil,
+                        showsTransport: controlsVisible || touchGestures.skip != nil
+                            || touchGestures.seek != nil,
                         showsUpNext: showsUpNext,
                         playbackControls: primaryPlaybackControls(compact: true),
                         timelineOnly: !controlsVisible || isScrubbing,
@@ -159,7 +171,8 @@ struct PlozziOSPlayerControlsOverlay: View {
                             : (touchGestures.skip?.target ?? viewModel.controls.currentSeconds),
                         isScrubbing: isScrubbing,
                         scrubPreviewImage: scrubPreviewCoordinator?.image,
-                        showsScrubPreview: scrubPreviewCoordinator?.isAvailable == true,
+                        showsScrubPreview: scrubPreviewEnabled
+                            && scrubPreviewCoordinator?.isAvailable == true,
                         pictureInPictureAvailable: pictureInPicture.isAvailable,
                         onTogglePictureInPicture: {
                             pictureInPicture.toggle()
@@ -212,7 +225,7 @@ struct PlozziOSPlayerControlsOverlay: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
-            if !isScrubbing {
+            if !isScrubbing || touchGestures.seek != nil {
                 PlayerTouchGestureFeedbackView(state: touchGestures)
             }
 
@@ -313,6 +326,9 @@ struct PlozziOSPlayerControlsOverlay: View {
             touchGestures.showBoost(rate: rate)
         }
         .onChange(of: viewModel.scrubPreview) {
+            configureScrubPreview()
+        }
+        .onChange(of: scrubPreviewEnabled) {
             configureScrubPreview()
         }
         .onChange(of: viewModel.controls.intendsPause) { _, paused in
@@ -446,7 +462,10 @@ struct PlozziOSPlayerControlsOverlay: View {
 
     private var keyboardShortcutsEnabled: Bool {
         !isPlayingElsewhere && presentedSheet == nil && !nativeMenuPresented
-            && !versionsPresented && !isCardOpen && !isScrubbing
+            && !versionsPresented && !isCardOpen
+            // A timeline scrub suppresses shortcuts; the video-area seek drag
+            // must keep its own pan recognizer alive while it sets isScrubbing.
+            && (!isScrubbing || seekDragBase != nil)
             && scenePhase == .active
     }
 
@@ -528,6 +547,73 @@ struct PlozziOSPlayerControlsOverlay: View {
     private func cancelTouchInteraction() {
         viewModel.endTemporarySpeedBoost()
         touchGestures.cancel()
+    }
+
+    private func beginSeekGesture() {
+        guard viewModel.controls.duration.isFinite, viewModel.controls.duration > 0 else { return }
+        let base = viewModel.controls.pendingSeekTarget ?? viewModel.controls.currentSeconds
+        seekDragBase = base
+        viewModel.controls.scrubSeconds = base
+        viewModel.controls.isScrubbing = true
+        controlsVisible = true
+        cancelAutoHide()
+        if scrubPreviewEnabled {
+            scrubPreviewCoordinator?.update(for: base)
+        }
+    }
+
+    private func updateSeekGesture(_ fraction: Double) {
+        guard let base = seekDragBase else { return }
+        let duration = viewModel.controls.duration
+        let target = PlayerTouchSeekDrag.target(
+            base: base, fraction: fraction, duration: duration
+        )
+        viewModel.controls.scrubSeconds = target
+        touchGestures.showSeek(
+            target: target,
+            delta: target - base,
+            targetText: playerTimeText(target),
+            deltaText: signedPlayerTimeText(target - base)
+        )
+        if scrubPreviewEnabled {
+            scrubPreviewCoordinator?.update(for: target)
+        }
+    }
+
+    private func endSeekGesture() {
+        guard let base = seekDragBase else { return }
+        let target = viewModel.controls.scrubSeconds
+        seekDragBase = nil
+        viewModel.controls.isScrubbing = false
+        touchGestures.clearSeek()
+        scrubPreviewCoordinator?.clear()
+        if target != base {
+            viewModel.requestSeek(to: target)
+        }
+        scheduleAutoHide()
+    }
+
+    private func cancelSeekGesture() {
+        seekDragBase = nil
+        viewModel.controls.isScrubbing = false
+        touchGestures.clearSeek()
+        scrubPreviewCoordinator?.clear()
+        scheduleAutoHide()
+    }
+
+    private func playerTimeText(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return "--:--" }
+        let total = Int(seconds.rounded())
+        let hours = total / 3_600
+        let minutes = (total % 3_600) / 60
+        let remainder = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, remainder)
+            : String(format: "%d:%02d", minutes, remainder)
+    }
+
+    private func signedPlayerTimeText(_ seconds: TimeInterval) -> String {
+        (seconds < 0 ? "-" : "+") + playerTimeText(abs(seconds))
     }
 
     private func seek(by interval: TimeInterval) {
@@ -617,6 +703,10 @@ struct PlozziOSPlayerControlsOverlay: View {
 
     private func configureScrubPreview() {
         scrubPreviewCoordinator?.clear()
+        guard scrubPreviewEnabled else {
+            scrubPreviewCoordinator = nil
+            return
+        }
         scrubPreviewCoordinator = viewModel.makeScrubPreviewCoordinator()
         scrubPreviewCoordinator?.prefetch()
     }

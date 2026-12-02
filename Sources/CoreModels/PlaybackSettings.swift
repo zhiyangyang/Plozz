@@ -93,6 +93,9 @@ public struct PlaybackSettings: Codable, Equatable, Sendable {
     public var backgroundAudio: Bool
     /// iPhone/iPad vertical swipes: brightness on the left, system volume on the right.
     public var volumeBrightnessGestures: Bool
+    /// Whether the player shows the trickplay preview window while scrubbing the
+    /// timeline or dragging on the video. On by default.
+    public var scrubPreviewEnabled: Bool
     public var controlsAutoHide: PlaybackControlsAutoHide = .whilePlaying
     /// iPhone full-screen player preference. iPad follows system rotation.
     public var orientation: PlaybackOrientation
@@ -247,6 +250,7 @@ public struct PlaybackSettings: Codable, Equatable, Sendable {
         fadeOnFrameRateChange: Bool = true,
         backgroundAudio: Bool = false,
         volumeBrightnessGestures: Bool = true,
+        scrubPreviewEnabled: Bool = true,
         orientation: PlaybackOrientation = .landscape,
         videoZoom: VideoZoomDefaults = .init(),
         streaming: StreamingQualitySettings = .default,
@@ -292,6 +296,7 @@ public struct PlaybackSettings: Codable, Equatable, Sendable {
         self.fadeOnFrameRateChange = fadeOnFrameRateChange
         self.backgroundAudio = backgroundAudio
         self.volumeBrightnessGestures = volumeBrightnessGestures
+        self.scrubPreviewEnabled = scrubPreviewEnabled
         self.orientation = orientation
         self.videoZoom = videoZoom
         self.streaming = streaming
@@ -449,6 +454,7 @@ public extension PlaybackSettings {
         case discPlayback
         case backgroundAudio
         case volumeBrightnessGestures
+        case scrubPreviewEnabled
         case controlsAutoHide
         case orientation
         case videoZoom
@@ -560,6 +566,9 @@ public extension PlaybackSettings {
         self.volumeBrightnessGestures =
             try container.decodeIfPresent(Bool.self, forKey: .volumeBrightnessGestures)
             ?? defaults.volumeBrightnessGestures
+        self.scrubPreviewEnabled =
+            try container.decodeIfPresent(Bool.self, forKey: .scrubPreviewEnabled)
+            ?? defaults.scrubPreviewEnabled
         controlsAutoHide = try container.decodeIfPresent(PlaybackControlsAutoHide.self, forKey: .controlsAutoHide)
             ?? defaults.controlsAutoHide
         self.orientation = (try? container.decode(PlaybackOrientation.self, forKey: .orientation))
@@ -669,6 +678,7 @@ public extension PlaybackSettings {
         try container.encode(discPlayback, forKey: .discPlayback)
         try container.encode(backgroundAudio, forKey: .backgroundAudio)
         try container.encode(volumeBrightnessGestures, forKey: .volumeBrightnessGestures)
+        try container.encode(scrubPreviewEnabled, forKey: .scrubPreviewEnabled)
         try container.encode(controlsAutoHide, forKey: .controlsAutoHide)
         try container.encode(orientation, forKey: .orientation)
         try container.encode(videoZoom, forKey: .videoZoom)

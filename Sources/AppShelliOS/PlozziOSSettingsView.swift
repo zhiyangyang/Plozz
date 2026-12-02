@@ -1801,6 +1801,13 @@ struct PlozziOSPlaybackSettingsView: View {
                     Text("Swipe up or down on the left for brightness, or on the right for system volume.")
                 }
                 .settingsSearchAnchor("volume-brightness")
+                SettingsDescribedControl {
+                    Toggle("Show preview while scrubbing", isOn: $model.settings.scrubPreviewEnabled)
+                        .accessibilityIdentifier("playback-scrub-preview")
+                } description: {
+                    Text("Show a frame from the target position while you drag the timeline or the video.")
+                }
+                .settingsSearchAnchor("scrub-preview")
                 Toggle("Seek without pausing", isOn: $model.settings.seekWithoutPausing)
                     .settingsSearchAnchor("seek-without-pausing")
                 // Autoplay first: whether the next episode starts at all, then
