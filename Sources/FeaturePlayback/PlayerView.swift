@@ -26,12 +26,12 @@ public struct PlayerLoadingOverlay: View {
     public var body: some View {
         if isBuffering || (viewModel?.showBringUpSpinner ?? true) {
             ZStack {
-                // Keep the initial bring-up on black until the fitted picture
-                // is actually playing. This must cover the whole `.loading` →
-                // `.ready` window: an engine can present a first frame while
-                // still loading, and uncovering it there would flash a picture
-                // before the real bring-up cover appears.
-                if viewModel?.showBringUpSpinner ?? true {
+                // Hide the not-yet-fitted surface only until the ready host has
+                // applied the real aspect fit. After that, keep the first frame
+                // visible under the spinner: an AVPlayer clock can start on
+                // audio a moment before video motion, and blacking that window
+                // out made the viewer hear sound over a black screen.
+                if viewModel == nil || viewModel?.controls.videoLayout.isReady != true {
                     Color.black.ignoresSafeArea()
                 }
                 Group {
@@ -59,8 +59,9 @@ public struct PlayerLoadingOverlay: View {
 
 /// The one centered loading surface shared by startup and mid-playback
 /// rebuffering: a spinner plus the device network rate, over the live picture.
-/// No panel or scrim of its own; the startup owner still hides the
-/// not-yet-fitted first frame behind black until playback actually advances.
+/// No panel or scrim of its own; the startup owner hides only the
+/// not-yet-fitted first frame, then leaves the fitted frame under the spinner
+/// until playback actually advances.
 struct PlayerLoadingIndicator: View {
     let networkSpeedText: String?
 
