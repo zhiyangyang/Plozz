@@ -586,8 +586,23 @@ public final class NativeVideoEngine: VideoEngine {
             // A cold server encoder may not have the next segment ready yet.
             // Normal rate-based playback honors AVPlayer's automatic buffering.
             player.rate = Float(currentPlaybackRate)
-        } else {
+            return
+        }
+        if request?.streamURL?.isFileURL == true {
+            // Local files have no network buffer to fill.
             player.playImmediately(atRate: Float(currentPlaybackRate))
+            return
+        }
+        // Remote direct play must honor AVPlayer's automatic buffering. Starting
+        // immediately with only the first couple of seconds loaded made the first
+        // seconds stutter while the pipeline caught up; `.playing` now arrives
+        // after AVPlayer has enough data, and the bring-up cover stays up until
+        // then.
+        player.automaticallyWaitsToMinimizeStalling = true
+        if currentPlaybackRate == 1 {
+            player.play()
+        } else {
+            player.rate = Float(currentPlaybackRate)
         }
     }
 
