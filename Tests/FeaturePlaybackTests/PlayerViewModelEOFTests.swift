@@ -1025,6 +1025,31 @@ final class PlayerViewModelEOFTests: XCTestCase {
         await viewModel.stop()
     }
 
+    func testFirstFrameDuringLoadingDoesNotDismissTheStartupCover() async {
+        let request = PlaybackRequest(
+            item: .init(id: "movie", title: "Movie", kind: .movie),
+            streamURL: URL(string: "https://fixture.test/movie.mp4")!
+        )
+        let engine = SpyVideoEngine()
+        let provider = RecordingPlaybackProvider(request: request)
+        let gate = PreCommitYieldGate()
+        await provider.setPlaybackInfoGate(gate)
+        let viewModel = PlayerViewModel(
+            provider: provider, itemID: "movie",
+            engineFactory: .init(makeNative: { _ in engine })
+        )
+        let load = Task { await viewModel.load() }
+        await waitForGate(gate, entries: 1)
+        XCTAssertEqual(viewModel.phase, .loading)
+        engine.hasPresentedVideoFrame = true
+        XCTAssertTrue(viewModel.showBringUpSpinner,
+                      "A frame presented while still loading must stay behind the startup cover")
+        gate.releaseNext()
+        await load.value
+        XCTAssertEqual(viewModel.phase, .ready)
+        await viewModel.stop()
+    }
+
     func testSequenceCardsFillThePlayerBandWithRoomForArtworkAndTitles() {
         for metrics in [PlayerCardMetrics.tv, .horizontalWide, .horizontalNarrow] {
             let layout = PlayerSequenceLayout(

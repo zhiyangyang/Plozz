@@ -130,7 +130,7 @@ public final class PlayerViewModel {
         }
         #endif
         switch phase {
-        case .loading: return !engine.hasPresentedVideoFrame
+        case .loading: return true
         case .ready:
             // A first frame is not enough: the loading host can still be showing
             // the engine surface at full bounds until the ready host applies the

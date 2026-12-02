@@ -26,10 +26,12 @@ public struct PlayerLoadingOverlay: View {
     public var body: some View {
         if isBuffering || (viewModel?.showBringUpSpinner ?? true) {
             ZStack {
-                // The initial bring-up waits for the fitted video rect and real
-                // playback. Hide the not-yet-fitted surface behind black, but
-                // keep the live picture for a mid-playback rebuffer.
-                if viewModel?.phase == .ready, viewModel?.showBringUpSpinner ?? true {
+                // Keep the initial bring-up on black until the fitted picture
+                // is actually playing. This must cover the whole `.loading` →
+                // `.ready` window: an engine can present a first frame while
+                // still loading, and uncovering it there would flash a picture
+                // before the real bring-up cover appears.
+                if viewModel?.showBringUpSpinner ?? true {
                     Color.black.ignoresSafeArea()
                 }
                 Group {
