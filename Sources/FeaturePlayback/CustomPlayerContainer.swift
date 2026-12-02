@@ -751,6 +751,11 @@ final class PlayerInputViewController: UIViewController, UIGestureRecognizerDele
         if let bufferedSeconds = resolution.bufferedSeconds { model.bufferedSeconds = bufferedSeconds }
         if let isPaused = resolution.isPaused { model.isPaused = isPaused }
         model.bufferState.isBuffering = engine.isRebuffering && !model.isScrubbing && !model.isPaused
+        if !model.videoLayout.hasStartedPlaying, engine.isActivelyPlaying {
+            // A displayed first frame is not playback. Keep the shared loading
+            // indicator until the engine is truly advancing (audio/video live).
+            model.videoLayout.hasStartedPlaying = true
+        }
 
         if resolution.shouldEvaluateSkip { evaluateSkipPresentation() }
 

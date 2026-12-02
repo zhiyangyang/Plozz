@@ -113,7 +113,7 @@ struct DiscReviewFixture: View {
                 .foregroundStyle(.white)
                 .modifier(PlayerTouchChromePadding())
             }
-            PlayerLoadingOverlay(viewModel: fixture.player, discMenuRequested: fixture.opensMenu)
+            PlayerLoadingOverlay(viewModel: fixture.player)
         }
         .onChange(of: fixture.player.phase) { _, phase in
             if phase == .ready, fixture.scenario == "videos" { fixture.player.showsDiscVideos = true }

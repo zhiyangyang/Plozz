@@ -143,14 +143,6 @@ struct PlozziOSPlayerView: View {
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: viewModel?.showBringUpSpinner)
         .overlay { loadingOverlay }
-        .overlay {
-            if let viewModel, viewModel.controls.bufferState.isBuffering,
-               !viewModel.showBringUpSpinner,
-               viewModel.externalPlaybackRouteName == nil {
-                PlozziOSPlayerBufferingOverlay(networkSpeed: networkSpeed)
-                    .transition(.opacity)
-            }
-        }
         .statusBarHidden()
         .playerTouchLevelSession(isActive: viewModel?.externalPlaybackRouteName == nil)
         .overlay(alignment: .top) {
@@ -404,12 +396,15 @@ struct PlozziOSPlayerView: View {
 
     @ViewBuilder private var loadingOverlay: some View {
         if versionChoice.prompt == nil {
-            let item = activeItem ?? request.item
-            let behavior = item.effectiveDiscPlayback(default: appModel.settings.playback.settings.discPlayback)
             PlayerLoadingOverlay(
                 viewModel: viewModel,
-                discMenuRequested: behavior == .openMenu,
-                networkSpeedText: { networkSpeed.formatted }
+                networkSpeedText: { networkSpeed.formatted },
+                isBuffering: viewModel?.controls.bufferState.isBuffering ?? false
+            )
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: viewModel?.showBringUpSpinner)
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: 0.2),
+                value: viewModel?.controls.bufferState.isBuffering
             )
         }
     }
@@ -729,35 +724,6 @@ private var versionItem: MediaItem {
         return {
             (try? await provider.item(id: seriesID))?.providerIDs
         }
-    }
-}
-
-/// A small, non-interactive rebuffering indicator with the same device-speed
-/// line used by the loading spinner. The full bring-up overlay already owns the
-/// center of the screen during startup, so this is only shown once playback has
-/// begun and stalls again.
-private struct PlozziOSPlayerBufferingOverlay: View {
-    let networkSpeed: DeviceNetworkSpeedMonitor
-
-    var body: some View {
-        VStack(spacing: 10) {
-            ProgressView()
-                .tint(.white)
-                .scaleEffect(1.15)
-
-            Text(verbatim: networkSpeed.formatted)
-                .monospacedDigit()
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.white.opacity(0.8))
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .allowsHitTesting(false)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Buffering"))
-        .accessibilityValue(Text(verbatim: networkSpeed.formatted))
-        .accessibilityIdentifier("player-buffering")
     }
 }
 #endif

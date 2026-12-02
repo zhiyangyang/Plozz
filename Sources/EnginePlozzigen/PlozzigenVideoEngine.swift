@@ -124,6 +124,12 @@ public final class PlozzigenVideoEngine: VideoEngine, LiveChannelEngine {
         default: return false
         }
     }
+
+    public var isActivelyPlaying: Bool {
+        guard status == .ready, !isPaused else { return false }
+        if case .playing = engine.playbackPhase { return true }
+        return false
+    }
     public func hasRenderedVideoFrame() async -> Bool {
         await engine.hasRenderedVideoFrame()
     }

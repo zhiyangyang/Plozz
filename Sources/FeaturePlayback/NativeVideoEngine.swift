@@ -48,6 +48,10 @@ public final class NativeVideoEngine: VideoEngine {
         return player.timeControlStatus == .waitingToPlayAtSpecifiedRate
     }
 
+    public var isActivelyPlaying: Bool {
+        status == .ready && player?.timeControlStatus == .playing
+    }
+
     public var currentTime: TimeInterval {
         guard let seconds = player?.currentTime().seconds, seconds.isFinite else { return 0 }
         return max(0, seconds)

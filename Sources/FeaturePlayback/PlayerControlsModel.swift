@@ -23,6 +23,9 @@ public final class VideoLayoutState {
     /// the engine's real aspect ratio. The bring-up spinner waits for this so a
     /// full-bounds loading layout is never revealed before the fit correction.
     public var isReady = false
+    /// Set only after the engine reports actual playback, not merely a displayed
+    /// first frame. A still frame with no audio keeps the loading indicator up.
+    public var hasStartedPlaying = false
     public init() {}
 }
 

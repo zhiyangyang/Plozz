@@ -289,6 +289,11 @@ public protocol VideoEngine: AnyObject {
     /// a rebuffering signal.
     var isRebuffering: Bool { get }
 
+    /// The engine is actually advancing playback, not merely holding a first
+    /// frame. The loading indicator stays up until this becomes true (or the
+    /// user pauses).
+    var isActivelyPlaying: Bool { get }
+
     /// Live decode/render telemetry (dropped frames, observed FPS, bitrate) for
     /// the diagnostics overlay. Engines backed by `AVPlayer` return `nil` (the
     /// sampler reads the access log instead); non-native engines (Plozzigen)
@@ -520,6 +525,7 @@ public extension VideoEngine {
     var hasPresentedVideoFrame: Bool { false }
     var isPlaybackPositionReady: Bool { status == .ready }
     var isRebuffering: Bool { false }
+    var isActivelyPlaying: Bool { status == .ready && !isPaused && !isRebuffering }
 
     /// Default kinded-seek forwards to the unkinded variant, so existing
     /// engines that only know one seek mode keep working unchanged.

@@ -125,7 +125,7 @@ final class DiscMenuTouchTests: XCTestCase {
     private struct DiscLoadingTestView: View {
         let presentation: DiscLoadingPresentation
         var body: some View {
-            PlayerLoadingOverlay(viewModel: presentation.model, discMenuRequested: true)
+            PlayerLoadingOverlay(viewModel: presentation.model)
         }
     }
 

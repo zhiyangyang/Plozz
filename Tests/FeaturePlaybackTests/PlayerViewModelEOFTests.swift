@@ -1015,6 +1015,9 @@ final class PlayerViewModelEOFTests: XCTestCase {
         XCTAssertTrue(viewModel.showBringUpSpinner,
                       "A first frame alone must not reveal the pre-fit loading surface")
         viewModel.controls.videoLayout.isReady = true
+        XCTAssertTrue(viewModel.showBringUpSpinner,
+                      "A laid-out picture must wait until playback actually advances")
+        viewModel.controls.videoLayout.hasStartedPlaying = true
         XCTAssertFalse(viewModel.showBringUpSpinner)
         XCTAssertTrue(viewModel.controls.isSeeking, "The center cover must not fake completion of the scrub-bar seek")
         engine.isPaused = true

@@ -10,48 +10,76 @@ import CoreUI
 /// A stable loading owner, including the mobile shell's pre-model resolution.
 public struct PlayerLoadingOverlay: View {
     private let viewModel: PlayerViewModel?
-    private let discMenuRequested: Bool
     private let networkSpeedText: (() -> String)?
+    private let isBuffering: Bool
 
     public init(
-        viewModel: PlayerViewModel?, discMenuRequested: Bool = false,
-        networkSpeedText: (() -> String)? = nil
+        viewModel: PlayerViewModel?,
+        networkSpeedText: (() -> String)? = nil,
+        isBuffering: Bool = false
     ) {
         self.viewModel = viewModel
-        self.discMenuRequested = discMenuRequested
         self.networkSpeedText = networkSpeedText
+        self.isBuffering = isBuffering
     }
 
     public var body: some View {
-        if viewModel?.showBringUpSpinner ?? true {
+        if isBuffering || (viewModel?.showBringUpSpinner ?? true) {
             ZStack {
-                // Keep the picture hidden while the ready host applies the real
-                // aspect fit. During `.loading` the engine has no frame to show,
-                // so the close button and loading chrome stay visible.
-                if viewModel?.phase == .ready {
+                // The initial bring-up waits for the fitted video rect and real
+                // playback. Hide the not-yet-fitted surface behind black, but
+                // keep the live picture for a mid-playback rebuffer.
+                if viewModel?.phase == .ready, viewModel?.showBringUpSpinner ?? true {
                     Color.black.ignoresSafeArea()
                 }
-                if let viewModel, let options = viewModel.streamingOptions, options.quality != .original {
-                    StreamingPlaybackLoadingView(
-                        options: options, provider: viewModel.streamingProviderName,
-                        phase: viewModel.streamingPreparation, transcoding: viewModel.streamingIsTranscoding,
-                        h264Fallback: viewModel.streamingUsedH264Fallback,
-                        hevcFallback: viewModel.streamingUsedHEVCFallback,
-                        networkSpeedText: networkSpeedText?()
-                    )
-                } else {
-                    LoadingMessagesView(
-                        spinnerTint: .white, messageColor: .white.opacity(0.85),
-                        showsMessages: !discMenuRequested && viewModel?.isDiscMenuPlayback != true,
-                        networkSpeedText: networkSpeedText?()
-                    )
-                    .accessibilityIdentifier("player-loading")
-                    .ignoresSafeArea()
+                Group {
+                    if !isBuffering,
+                       let viewModel,
+                       let options = viewModel.streamingOptions,
+                       options.quality != .original {
+                        StreamingPlaybackLoadingView(
+                            options: options, provider: viewModel.streamingProviderName,
+                            phase: viewModel.streamingPreparation, transcoding: viewModel.streamingIsTranscoding,
+                            h264Fallback: viewModel.streamingUsedH264Fallback,
+                            hevcFallback: viewModel.streamingUsedHEVCFallback,
+                            networkSpeedText: networkSpeedText?()
+                        )
+                    } else {
+                        PlayerLoadingIndicator(networkSpeedText: networkSpeedText?())
+                    }
                 }
             }
             .allowsHitTesting(false)
             .transition(.opacity)
         }
+    }
+}
+
+/// The one centered loading surface shared by startup and mid-playback
+/// rebuffering: a spinner plus the device network rate, over the live picture.
+/// No panel or scrim of its own; the startup owner still hides the
+/// not-yet-fitted first frame behind black until playback actually advances.
+struct PlayerLoadingIndicator: View {
+    let networkSpeedText: String?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+                .tint(.white)
+                .scaleEffect(1.15)
+            if let networkSpeedText {
+                Text(verbatim: networkSpeedText)
+                    .monospacedDigit()
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .accessibilityLabel(Text("Network speed"))
+                    .accessibilityValue(Text(verbatim: networkSpeedText))
+                    .accessibilityIdentifier("player-loading-network-speed")
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("player-loading")
     }
 }
 
