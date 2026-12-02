@@ -83,17 +83,16 @@ struct PlozziOSPlayerStatusStrip: View {
                     Text(PlayerStatusMetrics.clock(date: context.date))
                         .monospacedDigit()
                         .accessibilityIdentifier("player-status-time")
-                    if !usesCompactLayout {
-                        Text(PlayerStatusMetrics.networkRate(bytesPerSecond: resolvedBytesPerSecond))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.72))
-                            .accessibilityLabel(Text("Network speed"))
-                            .accessibilityValue(
-                                Text(PlayerStatusMetrics.networkRate(bytesPerSecond: resolvedBytesPerSecond))
-                            )
-                            .accessibilityIdentifier("player-status-rate")
-                    }
+                    Text(PlayerStatusMetrics.networkRate(bytesPerSecond: resolvedBytesPerSecond))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.72))
+                        .accessibilityLabel(Text("Network speed"))
+                        .accessibilityValue(
+                            Text(PlayerStatusMetrics.networkRate(bytesPerSecond: resolvedBytesPerSecond))
+                        )
+                        .accessibilityIdentifier("player-status-rate")
                 }
+                .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Spacer(minLength: 12)
