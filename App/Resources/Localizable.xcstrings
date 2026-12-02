@@ -145077,12 +145077,6 @@
     },
     "Add episodes to your library to download them." : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "将单集添加到媒体库后即可下载。"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -145297,6 +145291,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Thêm tập vào thư viện của bạn để tải chúng xuống."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "将单集添加到媒体库后即可下载。"
           }
         },
         "zh-Hant" : {
@@ -185116,12 +185116,6 @@
     },
     "Automatic Sign-In" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "自动登录"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -185336,6 +185330,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Tự động đăng nhập"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自动登录"
           }
         },
         "zh-Hant" : {
@@ -196751,6 +196751,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "批次通知會依季或節目摘要，而不是每集都通知。"
+          }
+        }
+      }
+    },
+    "Battery" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "电池"
           }
         }
       }
@@ -225244,6 +225254,16 @@
         }
       }
     },
+    "Changes labels below clips and other extras on detail pages." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更改详情页中片段和其他附加内容下方的标签。"
+          }
+        }
+      }
+    },
     "Changes labels below collection covers in all libraries. Titles inside a collection use Browse." : {
       "localizations" : {
         "ar" : {
@@ -226405,6 +226425,7 @@
       }
     },
     "Changes labels below trailers, clips, and other extras on detail pages." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -271415,12 +271436,6 @@
     },
     "Compatible library videos open in the selected app, including server-converted streams. Unsupported sources play in Plozz." : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "兼容的媒体库视频会在所选 App 中打开，包括服务器转换后的媒体流。不支持的来源会在 Plozz 中播放。"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -271635,6 +271650,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Video tương thích trong thư viện được mở bằng ứng dụng đã chọn, kể cả luồng do máy chủ chuyển đổi. Các nguồn không được hỗ trợ được phát trong Plozz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "兼容的媒体库视频会在所选 App 中打开，包括服务器转换后的媒体流。不支持的来源会在 Plozz 中播放。"
           }
         },
         "zh-Hant" : {
@@ -276316,12 +276337,6 @@
     },
     "Connect a media server or network share." : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "连接媒体服务器或网络共享。"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -276536,6 +276551,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Kết nối máy chủ đa phương tiện hoặc thư mục chia sẻ qua mạng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "连接媒体服务器或网络共享。"
           }
         },
         "zh-Hant" : {
@@ -345698,12 +345719,6 @@
     },
     "Discover is unavailable. Check your metadata settings." : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "发现功能不可用。请检查元数据设置。"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -345918,6 +345933,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Khám phá hiện không khả dụng. Hãy kiểm tra cài đặt siêu dữ liệu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "发现功能不可用。请检查元数据设置。"
           }
         },
         "zh-Hant" : {
@@ -367907,12 +367928,6 @@
     },
     "Downloads play in Plozz." : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "已下载内容会在 Plozz 中播放。"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -368127,6 +368142,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Nội dung đã tải xuống được phát trong Plozz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已下载内容会在 Plozz 中播放。"
           }
         },
         "zh-Hant" : {
@@ -411766,12 +411787,6 @@
     },
     "Filter: " : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "筛选： "
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -411986,6 +412001,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Bộ lọc: "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "筛选： "
           }
         },
         "zh-Hant" : {
@@ -478418,6 +478439,16 @@
         }
       }
     },
+    "Info, cast and chapters" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "信息、演员表和章节"
+          }
+        }
+      }
+    },
     "Instances" : {
       "comment" : "Playback diagnostics label for live playback object counts.",
       "localizations" : {
@@ -521136,12 +521167,6 @@
     },
     "Loading details" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "正在加载详情"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -521356,6 +521381,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Đang tải chi tiết"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "正在加载详情"
           }
         },
         "zh-Hant" : {
@@ -555753,18 +555784,6 @@
     "More Like This" : {
       "comment" : "Heading for a row of movies the server considers similar to the title on screen.",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More Like This"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "更多类似内容"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -555811,6 +555830,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Παρόμοιοι τίτλοι"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More Like This"
           }
         },
         "es" : {
@@ -555979,6 +556004,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Nội dung tương tự"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更多类似内容"
           }
         },
         "zh-Hant" : {
@@ -571584,6 +571615,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "網路通訊協定"
+          }
+        }
+      }
+    },
+    "Network speed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "网速"
           }
         }
       }
@@ -869949,6 +869990,16 @@
         }
       }
     },
+    "Show a frame from the target position while you drag the timeline or the video." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "拖动时间线或画面时，显示目标位置的画面。"
+          }
+        }
+      }
+    },
     "Show album, quality & lyrics source" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -874368,6 +874419,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "「顯示」優先於地區篩選。「隱藏」會將該類別從節目表中移除。「自動」依照你選擇的國家和語言。"
+          }
+        }
+      }
+    },
+    "Show preview while scrubbing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "拖动时显示预览"
           }
         }
       }
@@ -885780,12 +885841,6 @@
     },
     "Sign in automatically on this device." : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "在此设备上自动登录。"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -886000,6 +886055,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Tự động đăng nhập trên thiết bị này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在此设备上自动登录。"
           }
         },
         "zh-Hant" : {
@@ -943347,6 +943408,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在播放時間與時鐘時間之間切換"
+          }
+        }
+      }
+    },
+    "Switch between total, remaining and estimated end time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在总时长、剩余时间和预计结束时间之间切换"
           }
         }
       }
@@ -1060316,6 +1060387,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "總位元率，單位為 Kbps"
+          }
+        }
+      }
+    },
+    "Total time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "总时长"
           }
         }
       }
@@ -1190583,12 +1190664,6 @@
     },
     "hero banner carousel content source include exclude enable disable" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "主横幅 横幅 轮播 内容 来源 包含 排除 启用 禁用"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -1190803,6 +1190878,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "banner chính băng chuyền nội dung nguồn bao gồm loại trừ bật tắt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "主横幅 横幅 轮播 内容 来源 包含 排除 启用 禁用"
           }
         },
         "zh-Hant" : {
@@ -1197876,12 +1197957,6 @@
     },
     "hide watched completed finished hero" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "隐藏 已观看 已完成 已看完 主横幅"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -1198096,6 +1198171,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ẩn đã xem hoàn thành kết thúc banner chính"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隐藏 已观看 已完成 已看完 主横幅"
           }
         },
         "zh-Hant" : {
@@ -1222970,12 +1223051,6 @@
     },
     "movie show details review scores" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "电影 剧集 详情 评分 影评评分"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -1223190,6 +1223265,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "phim chương trình chi tiết điểm đánh giá"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "电影 剧集 详情 评分 影评评分"
           }
         },
         "zh-Hant" : {
@@ -1247482,18 +1247563,6 @@
       "comment" : "Shown under the Plex PIN pad when the entered PIN is wrong.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Incorrect PIN. Try again."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "PIN 码不正确。请重试。"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -1247540,6 +1247609,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Λάθος PIN. Δοκιμάστε ξανά."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Incorrect PIN. Try again."
           }
         },
         "es" : {
@@ -1247708,6 +1247783,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "PIN không đúng. Thử lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "PIN 码不正确。请重试。"
           }
         },
         "zh-Hant" : {
