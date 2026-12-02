@@ -99,7 +99,8 @@ struct DiscReviewFixture: View {
                 PlozziOSPlayerControlsOverlay(
                     viewModel: fixture.player, keyboardActions: keyboardActions,
                     hasVersions: false, versionsPresented: false,
-                    onShowVersions: {}, onClose: {}
+                    onShowVersions: {}, onClose: {},
+                    startsWithControlsVisible: true
                 )
             } else {
                 VStack {

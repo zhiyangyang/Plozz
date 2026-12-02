@@ -87,7 +87,8 @@ struct PlozziOSPlayerControlsOverlay: View {
         hasVersions: Bool, versionsPresented: Bool, onShowVersions: @escaping () -> Void,
         onClose: @escaping () -> Void,
         diagnostics: PlaybackDiagnosticsSampler? = nil,
-        networkSpeed: DeviceNetworkSpeedMonitor? = nil
+        networkSpeed: DeviceNetworkSpeedMonitor? = nil,
+        startsWithControlsVisible: Bool = false
     ) {
         self.viewModel = viewModel
         self.keyboardActions = keyboardActions
@@ -97,9 +98,10 @@ struct PlozziOSPlayerControlsOverlay: View {
         self.onClose = onClose
         self.diagnostics = diagnostics
         self.networkSpeed = networkSpeed
-        // Disc navigation can temporarily clear its overlay between scenes.
-        // Recreating the transport must not reveal it without a user interaction.
-        _controlsVisible = State(initialValue: !viewModel.isDiscMenuPlayback)
+        // Playback starts clean: the video (and the loading cover) own the first
+        // frame. A tap reveals the transport; tests and the disc-menu accessory
+        // can opt into the old always-visible start.
+        _controlsVisible = State(initialValue: startsWithControlsVisible)
     }
 
     private var isScrubbing: Bool { viewModel.controls.isScrubbing }

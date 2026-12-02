@@ -114,7 +114,8 @@ struct PlayerLayoutFixture: View {
                 PlozziOSPlayerControlsOverlay(
                     viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
                     hasVersions: Self.populated, versionsPresented: showsVersions,
-                    onShowVersions: { showsVersions = true }, onClose: {}
+                    onShowVersions: { showsVersions = true }, onClose: {},
+                    startsWithControlsVisible: true
                 )
                 .plozzSheet(isPresented: $showsVersions) {
                     PlozziOSPlayerVersionSheet(item: Self.sample, mediaSourceID: version) { version = $0 }

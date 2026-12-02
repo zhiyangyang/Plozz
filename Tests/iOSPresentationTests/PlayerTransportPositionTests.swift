@@ -109,7 +109,8 @@ final class PlayerTransportPositionTests: XCTestCase {
         )
         let host = UIHostingController(rootView: PlozziOSPlayerControlsOverlay(
             viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
-            hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {}
+            hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {},
+            startsWithControlsVisible: true
         )
             .environment(\.playerTouchLevelControl, control)
             .environment(\.scenePhase, .active)
@@ -177,7 +178,8 @@ final class PlayerTransportPositionTests: XCTestCase {
             captions: LiveSubtitleOverlay(model: model.liveSubtitles, controls: model.controls),
             chrome: PlozziOSPlayerControlsOverlay(
                 viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
-                hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {}
+                hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {},
+                startsWithControlsVisible: true
             )
         )
     }
@@ -408,7 +410,8 @@ final class PlayerTransportPositionTests: XCTestCase {
         try await assertBottomTransport(
             PlozziOSPlayerControlsOverlay(
                 viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
-                hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {}
+                hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {},
+                startsWithControlsVisible: true
             ), label: "VOD", bottomFrame: { model.controls.subtitleLayout.frame(for: .centerTransport) },
             timelineFrame: { model.controls.subtitleLayout.frame(for: .timeline) }
         )

@@ -142,7 +142,8 @@ struct PlayerRotationFixture: View {
         request: PlozziOSPlaybackRequest, orientation: PlozziOSPlayerOrientation
     ) -> some View {
         PlozziOSPlayerView(
-            request: request, provider: RotationProvider(probe: probe), orientation: orientation
+            request: request, provider: RotationProvider(probe: probe), orientation: orientation,
+            startsWithControlsVisible: true
         )
         .overlay {
             if ProcessInfo.processInfo.arguments.contains("--gesture-player-fixture") {

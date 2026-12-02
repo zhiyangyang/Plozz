@@ -71,6 +71,7 @@ struct PlozziOSPlayerView: View {
 
     let request: PlozziOSPlaybackRequest
     let initialProvider: any MediaProvider
+    private let startsWithControlsVisible: Bool
     /// A title from the Continue Watching tab can live on
     /// another server, so the player follows it there.
     @State private var switchedProvider: (any MediaProvider)?
@@ -79,11 +80,13 @@ struct PlozziOSPlayerView: View {
 
     init(
         request: PlozziOSPlaybackRequest, provider: any MediaProvider,
-        orientation: PlozziOSPlayerOrientation
+        orientation: PlozziOSPlayerOrientation,
+        startsWithControlsVisible: Bool = false
     ) {
         self.request = request
         self.initialProvider = provider
         self.orientation = orientation
+        self.startsWithControlsVisible = startsWithControlsVisible
         _activePlaylist = State(initialValue: request.playlist)
     }
 
@@ -123,7 +126,8 @@ struct PlozziOSPlayerView: View {
                         onShowVersions: { presentsVersions = true },
                         onClose: { dismiss() },
                         diagnostics: diagnosticsSampler,
-                        networkSpeed: networkSpeed
+                        networkSpeed: networkSpeed,
+                        startsWithControlsVisible: startsWithControlsVisible
                     )
                     .id(playerIdentity)
                     .id(playerIdentity)
