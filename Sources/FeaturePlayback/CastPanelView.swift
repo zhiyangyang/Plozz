@@ -815,6 +815,8 @@ private struct CastMemberDetail: View {
             Button(action: onBack) {
                 Image(systemName: "chevron.backward")
             }
+            .accessibilityLabel("Back")
+            .accessibilityIdentifier("player-cast-back")
             #if os(iOS)
             .playerTouchPanelAction()
             #else

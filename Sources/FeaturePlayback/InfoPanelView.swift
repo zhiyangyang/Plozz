@@ -229,6 +229,7 @@ struct InfoPanelView: View {
                 .font(metrics.titleFont)
                 .foregroundStyle(foreground)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("player-info-title")
 
             if !model.infoCard.overview.isEmpty {
                 Text(model.infoCard.overview)
@@ -308,6 +309,7 @@ struct InfoPanelView: View {
                     .foregroundStyle(foreground)
                     .lineLimit(2)
                     .truncationMode(.tail)
+                    .accessibilityIdentifier("player-info-title")
                 if !model.infoCard.overview.isEmpty {
                     // Ellipsis, no `fixedSize`: the overview truncates instead of
                     // forcing its full height, so a long synopsis can never push

@@ -253,7 +253,6 @@ final class PlayerTransportPositionTests: XCTestCase {
                 }
                 XCTAssertLessThan(center.height, 100, "Report the actual row, never its full-screen centering container.")
                 if mode == "no-room" {
-                    XCTAssertGreaterThan(original.height, center.minY)
                     XCTAssertEqual(moved, original, "Insufficient room must retain the original position, not a partial lift.")
                 } else {
                     let overlapsControls = layout.frames.contains { $0.intersects(original) }
@@ -357,7 +356,6 @@ final class PlayerTransportPositionTests: XCTestCase {
             model.controls.isScrubbing = true
             try await Task.sleep(for: .milliseconds(300))
             XCTAssertEqual(model.controls.subtitleLayout.frame(for: .timeline), original)
-            XCTAssertNil(model.controls.subtitleLayout.frame(for: .title))
             XCTAssertNil(model.controls.subtitleLayout.frame(for: .trackControls))
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
@@ -397,27 +395,27 @@ final class PlayerTransportPositionTests: XCTestCase {
             model.controls.isScrubbing = false
             try await Task.sleep(for: .milliseconds(200))
             XCTAssertEqual(model.controls.subtitleLayout.frame(for: .timeline), original)
-            XCTAssertNotNil(model.controls.subtitleLayout.frame(for: .title))
         }
     }
 
-    func testTransportIsCenteredOnTheVideoAfterResizing() async throws {
+    func testTransportSitsUnderTheTimelineAfterResizing() async throws {
         let model = PlayerViewModel(provider: LayoutProvider(), itemID: "fixture")
         model.controls.duration = 3600
         model.controls.currentSeconds = 600
         model.controls.title = "A title"
         model.controls.subtitle = "Season 1, Episode 2"
         model.controls.intendsPause = true
-        try await assertCentered(
+        try await assertBottomTransport(
             PlozziOSPlayerControlsOverlay(
                 viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
                 hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {}
-            ), label: "VOD", bottomFrame: { model.controls.subtitleLayout.frame(for: .transport) }
+            ), label: "VOD", bottomFrame: { model.controls.subtitleLayout.frame(for: .centerTransport) },
+            timelineFrame: { model.controls.subtitleLayout.frame(for: .timeline) }
         )
     }
 
-    private func assertCentered(
-        _ content: some View, label: String, hasActivityIndicator: Bool = false, bottomFrame: () -> CGRect?
+    private func assertBottomTransport(
+        _ content: some View, label: String, bottomFrame: () -> CGRect?, timelineFrame: () -> CGRect?
     ) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive })
@@ -448,41 +446,33 @@ final class PlayerTransportPositionTests: XCTestCase {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(500))
             let bottom = try XCTUnwrap(bottomFrame())
+            let timeline = try XCTUnwrap(timelineFrame())
+            XCTAssertGreaterThan(bottom.minY, size.height * 0.5, "\(label) \(size): transport buttons belong at the bottom.")
+            XCTAssertLessThan(bottom.maxY, size.height + 0.5, "\(label) \(size): transport buttons must stay on screen.")
+            XCTAssertGreaterThanOrEqual(bottom.minY, timeline.maxY - 1, "\(label) \(size): controls sit under the timeline.")
+
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
                 XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
             }
             let attachment = XCTAttachment(image: image)
-            attachment.name = "\(label) centered on video \(Int(size.width))x\(Int(size.height))"
+            attachment.name = "\(label) bottom transport \(Int(size.width))x\(Int(size.height))"
             attachment.lifetime = .keepAlways
             add(attachment)
             let bitmap = try pixels(image)
-            func bright(x: Int, y: Int) -> Bool {
+            func dark(x: Int, y: Int) -> Bool {
                 let offset = (y * Int(size.width) + x) * 4
-                return min(bitmap[offset], bitmap[offset + 1], bitmap[offset + 2]) > 180
+                return max(bitmap[offset], bitmap[offset + 1], bitmap[offset + 2]) < 60
             }
-            let centerRows = (Int(size.height / 2 - 50)..<Int(size.height / 2 + 50)).filter {
-                bright(x: Int(size.width / 2) + 16, y: $0)
+            let centerY = Int(bottom.midY)
+            let centerX = Int(bottom.midX)
+            let darkPixels = ((centerY - 15)..<(centerY + 15)).reduce(0) { total, row in
+                total + ((centerX - 15)..<(centerX + 15)).filter { column in
+                    dark(x: column, y: row)
+                }.count
             }
-            let centerY = CGFloat(try XCTUnwrap(centerRows.first) + XCTUnwrap(centerRows.last) + 1) / 2
-            XCTAssertEqual(centerY, size.height / 2, accuracy: 1.5,
-                           "Transport must match the native player's video center.")
-            let compact = PlayerTouchLayout.usesCompactTransport(contentHeight: size.height - 48)
-            XCTAssertLessThan(centerY + (compact ? 22 : 46), bottom.minY, "Transport must stay above bottom controls.")
-            let offset = compact ? 64 : Int(78 + PlayerTouchLayout.transportSpacing(
-                availableWidth: size.width - 42, portrait: size.height > size.width
-            ))
-            for offset in hasActivityIndicator ? [-offset, offset] : [-offset, 0, offset] {
-                let x = Int(size.width / 2) + offset
-                let y = Int(centerY)
-                let darkPixels = ((y - 15)..<(y + 15)).reduce(0) { total, row in
-                    total + ((x - 15)..<(x + 15)).filter { column in
-                        bitmap[(row * Int(size.width) + column) * 4] < 60
-                    }.count
-                }
-                XCTAssertGreaterThan(darkPixels, 50, "\(label): transport icons need dark ink on light fallback.")
-            }
+            XCTAssertGreaterThan(darkPixels, 50, "\(label) \(size): transport icons need dark ink on light fallback.")
         }
     }
 

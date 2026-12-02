@@ -310,12 +310,20 @@ public struct PlayerMoreMenuButton: View {
     public let layout: PlayerMenuLayout
     public var accessibilityIdentifier: String
     public let actions: PlayerMoreMenuActions
+    /// When set, only these sections render as their own buttons. The overflow
+    /// menu still contains the full set, so filtering never hides a capability.
+    public var includedSections: Set<PlayerMenuSection>?
+    /// A bottom row can keep just the dedicated track buttons and leave the
+    /// full menu to the top bar.
+    public var showsOverflow = true
     @State private var overflowOrigin = PlayerOverflowOrigin()
 
     public init(
         model: PlayerControlsModel, availability: PlayerMoreMenuAvailability,
         presentation: PlayerMenuPresentation, layout: PlayerMenuLayout = .consolidated,
         accessibilityIdentifier: String = "player-playback-options",
+        includedSections: Set<PlayerMenuSection>? = nil,
+        showsOverflow: Bool = true,
         actions: PlayerMoreMenuActions
     ) {
         self.model = model
@@ -323,27 +331,35 @@ public struct PlayerMoreMenuButton: View {
         self.presentation = presentation
         self.layout = layout
         self.accessibilityIdentifier = accessibilityIdentifier
+        self.includedSections = includedSections
+        self.showsOverflow = showsOverflow
         self.actions = actions
     }
 
+    @ViewBuilder
     public var body: some View {
         let sections = PlayerMoreMenu.sections(model, availability: availability)
-        PlayerGlassControlGroup { controls(sections) }
-            .background(alignment: .topTrailing) {
-                if layout == .separate, sections.contains(where: { $0.kind == nil }) {
-                    // Keep the native menu's origin outside the glass capsule so
-                    // UIKit doesn't expand the menu over the whole control row.
-                    PlayerOverflowSurface(origin: overflowOrigin)
-                        .frame(width: 1, height: 1)
-                        .offset(y: -9)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+            .filter { includedSections?.contains($0) ?? true }
+        if sections.isEmpty {
+            EmptyView()
+        } else {
+            PlayerGlassControlGroup { controls(sections) }
+                .background(alignment: .topTrailing) {
+                    if showsOverflow, layout == .separate, sections.contains(where: { $0.kind == nil }) {
+                        // Keep the native menu's origin outside the glass capsule so
+                        // UIKit doesn't expand the menu over the whole control row.
+                        PlayerOverflowSurface(origin: overflowOrigin)
+                            .frame(width: 1, height: 1)
+                            .offset(y: -9)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 }
-            }
-            .onChange(of: layout) { presentation.reset() }
-            .onChange(of: sections) { presentation.reset() }
-            .onChange(of: availability.quality) { presentation.reset() }
-            .onChange(of: availability.qualitySupport) { presentation.reset() }
+                .onChange(of: layout) { presentation.reset() }
+                .onChange(of: sections) { presentation.reset() }
+                .onChange(of: availability.quality) { presentation.reset() }
+                .onChange(of: availability.qualitySupport) { presentation.reset() }
+        }
     }
 
     private func controls(_ sections: [PlayerMenuSection]) -> some View {
@@ -361,7 +377,7 @@ public struct PlayerMoreMenuButton: View {
                             identifier: identifier(section.rawValue), actions: actions
                         )
                     }
-                    if sections.contains(where: { $0.kind == nil }) {
+                    if showsOverflow, sections.contains(where: { $0.kind == nil }) {
                         PlayerNativeSectionMenu(
                             model: model, availability: availability, presentation: presentation, section: nil,
                             settingsOnly: true, overflowOrigin: overflowOrigin,

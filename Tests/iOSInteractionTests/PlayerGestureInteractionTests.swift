@@ -95,8 +95,8 @@ final class PlayerGestureInteractionTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["player-gesture-skip-total"].exists)
         app.buttons["Play"].tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 3))
-        app.buttons["Playback options"].tap()
-        XCTAssertTrue(app.buttons["Playback Speed"].waitForExistence(timeout: 3))
+        app.buttons["player-playback-speed"].tap()
+        XCTAssertTrue(app.buttons["1.25×"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["player-gesture-skip-total"].exists)
     }
 

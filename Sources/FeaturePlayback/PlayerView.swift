@@ -50,7 +50,15 @@ public struct PlayerLoadingOverlay: View {
 /// fallback, and caption styling.
 public struct PlayerView: View {
     @State private var viewModel: PlayerViewModel
-    @State private var diagnosticsSampler = PlaybackDiagnosticsSampler()
+    /// A host that also renders the status strip can pass one sampler here so
+    /// the HUD and the diagnostics sheet share the same live facts. Standalone
+    /// callers keep their own instance.
+    @State private var ownedDiagnosticsSampler = PlaybackDiagnosticsSampler()
+    private let injectedDiagnosticsSampler: PlaybackDiagnosticsSampler?
+    private let samplesLiveStreamRate: Bool
+    private var diagnosticsSampler: PlaybackDiagnosticsSampler {
+        injectedDiagnosticsSampler ?? ownedDiagnosticsSampler
+    }
     @State private var discStatus = TransientStatusPresenter(displayDuration: .seconds(5))
     /// Suspends Liquid Glass while demanding video is on screen.
     ///
@@ -89,7 +97,9 @@ public struct PlayerView: View {
         themePalette: ThemePalette = .dark,
         showsSharedControls: Bool = true,
         showsLoadingOverlay: Bool = true,
-        onDismiss: (() -> Void)? = nil
+        onDismiss: (() -> Void)? = nil,
+        diagnosticsSampler: PlaybackDiagnosticsSampler? = nil,
+        samplesLiveStreamRate: Bool = false
     ) {
         _viewModel = State(initialValue: viewModel)
         self.showDiagnostics = showDiagnostics
@@ -97,6 +107,8 @@ public struct PlayerView: View {
         self.showsSharedControls = showsSharedControls
         self.showsLoadingOverlay = showsLoadingOverlay
         self.onDismiss = onDismiss
+        self.injectedDiagnosticsSampler = diagnosticsSampler
+        self.samplesLiveStreamRate = samplesLiveStreamRate
     }
 
 
@@ -573,6 +585,9 @@ public struct PlayerView: View {
     private var needsStreamSampling: Bool {
         if viewModel.controls.diagnosticsEnabled { return true }
         if case .failed = viewModel.phase { return false }
+        // The iOS status strip shows the live stream rate, so direct play needs
+        // the access-log sampler too. System metrics stay gated on diagnostics.
+        if samplesLiveStreamRate { return true }
         return viewModel.deliveryMode == .transcode
     }
 

@@ -48,6 +48,9 @@ public struct PlayerTouchCardStrip: View {
     /// tall as its own content, so its height says nothing about how much of the
     /// screen a card may take.
     private let availableSize: CGSize
+    /// The player's list button asks for the Info card in one tap; the tabs stay
+    /// available for cast, chapters, episodes and playlists.
+    private let opensInfoOnAppear: Bool
 
     /// The curve the card opens and closes on, and therefore the curve the tab
     /// row travels on.
@@ -65,6 +68,7 @@ public struct PlayerTouchCardStrip: View {
         availableSize: CGSize,
         isCardOpen: Binding<Bool>,
         player: PlayerViewModel? = nil,
+        opensInfoOnAppear: Bool = false,
         onRestart: @escaping () -> Void,
         onNextEpisode: @escaping () -> Void,
         onPreviousEpisode: @escaping () -> Void
@@ -73,6 +77,7 @@ public struct PlayerTouchCardStrip: View {
         self.player = player
         self.availableSize = availableSize
         self._isCardOpen = isCardOpen
+        self.opensInfoOnAppear = opensInfoOnAppear
         self.onRestart = onRestart
         self.onNextEpisode = onNextEpisode
         self.onPreviousEpisode = onPreviousEpisode
@@ -123,6 +128,8 @@ public struct PlayerTouchCardStrip: View {
             if PlayerScreenshotHook.pendingPanel == .info {
                 PlayerScreenshotHook.pendingPanel = nil
                 openPanel = .info
+            } else if opensInfoOnAppear, openPanel == nil {
+                openPanel = .info
             }
         }
         // Kept in step both ways: this view decides WHICH tab is open, the host
@@ -168,6 +175,7 @@ public struct PlayerTouchCardStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 tab(.info, title: Text("Info"))
+                    .accessibilityIdentifier(PlayerControls.Category.info.tabAccessibilityID)
                 ForEach(visibleTabs.filter { $0 != .info }, id: \.self) { category in
                     tab(category, title: Text(category.title))
                         .accessibilityIdentifier(category.tabAccessibilityID)

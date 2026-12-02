@@ -73,8 +73,8 @@ final class PlayerKeyboardInteractionTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["gesture-rate"].wait(for: \.label, toEqual: "0.0", timeout: 3),
                       app.debugDescription)
         app.buttons["Dismiss Up Next"].tap()
-        app.buttons["Playback options"].tap()
-        app.buttons["Playback Speed"].tap()
+        app.buttons["player-playback-speed"].tap()
+        app.buttons["Custom…"].tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3), app.debugDescription)
         app.typeKey(" ", modifierFlags: [])
         app.typeKey(XCUIKeyboardKey.rightArrow, modifierFlags: [])

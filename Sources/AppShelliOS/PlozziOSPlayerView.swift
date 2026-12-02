@@ -60,6 +60,9 @@ struct PlozziOSPlayerView: View {
     @State private var versionChoice = PlaybackVersionChoiceModel()
     @State private var versionChoiceFailed = false
     @State private var versionChoiceFailureMessage: LocalizedStringResource = "Please try playing this video again."
+    /// Shared by the video view and the controls so the status strip's stream
+    /// rate and the diagnostics row come from one 1 Hz sampler.
+    @State private var diagnosticsSampler = PlaybackDiagnosticsSampler()
     /// See the bisect note in `body`.
 
     let request: PlozziOSPlaybackRequest
@@ -100,7 +103,9 @@ struct PlozziOSPlayerView: View {
                     showDiagnostics: appModel.settings.diagnostics.settings.isEnabled,
                     showsSharedControls: false,
                     showsLoadingOverlay: false,
-                    onDismiss: orientation.close
+                    onDismiss: orientation.close,
+                    diagnosticsSampler: diagnosticsSampler,
+                    samplesLiveStreamRate: true
                 )
                 .id(playerIdentity)
                 if viewModel.phase == .ready, !viewModel.showBringUpSpinner,
@@ -112,8 +117,10 @@ struct PlozziOSPlayerView: View {
                         hasVersions: PlayerVersionSelection.versions(for: versionItem).count > 1,
                         versionsPresented: presentsVersions,
                         onShowVersions: { presentsVersions = true },
-                        onClose: { dismiss() }
+                        onClose: { dismiss() },
+                        diagnostics: diagnosticsSampler
                     )
+                    .id(playerIdentity)
                     .id(playerIdentity)
                 } else {
                     closeButton
