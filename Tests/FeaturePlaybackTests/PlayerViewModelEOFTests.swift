@@ -1012,6 +1012,9 @@ final class PlayerViewModelEOFTests: XCTestCase {
         viewModel.controls.isSeeking = true
         engine.currentTime = 0.5
         engine.hasPresentedVideoFrame = true
+        XCTAssertTrue(viewModel.showBringUpSpinner,
+                      "A first frame alone must not reveal the pre-fit loading surface")
+        viewModel.controls.videoLayout.isReady = true
         XCTAssertFalse(viewModel.showBringUpSpinner)
         XCTAssertTrue(viewModel.controls.isSeeking, "The center cover must not fake completion of the scrub-bar seek")
         engine.isPaused = true

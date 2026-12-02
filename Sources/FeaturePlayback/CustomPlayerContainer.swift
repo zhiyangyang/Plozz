@@ -531,6 +531,13 @@ final class PlayerInputViewController: UIViewController, UIGestureRecognizerDele
             needsPictureSubtitles: subtitleModel.map { $0.hasContent && $0.style.positionReference == .picture } ?? false
         )
         videoPresentation.layoutIfNeeded()
+        if !model.videoLayout.isReady, engine.isPlaybackPositionReady,
+           videoPresentation.videoRect != nil {
+            // The surface is now laid out in the ready host. Only now may the
+            // opaque bring-up spinner reveal the picture; revealing on the first
+            // frame alone exposed the loading host's full-bounds layout first.
+            model.videoLayout.isReady = true
+        }
         guard let subtitleModel else { return }
         let rect = videoPresentation.videoRect
         if subtitleModel.videoRect != rect {

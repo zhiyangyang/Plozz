@@ -18,6 +18,16 @@ public final class PlaybackBufferState {
 
 @MainActor
 @Observable
+public final class VideoLayoutState {
+    /// Set by the ready player host after it has laid the video surface out at
+    /// the engine's real aspect ratio. The bring-up spinner waits for this so a
+    /// full-bounds loading layout is never revealed before the fit correction.
+    public var isReady = false
+    public init() {}
+}
+
+@MainActor
+@Observable
 public final class PlayerUpscalingModel {
     public var selection: VideoUpscaling = .default
     public var isAvailable = false
@@ -451,6 +461,9 @@ public final class PlayerControlsModel {
     /// Rebuffering state, kept as a facet so the controls model's tracked
     /// mutable surface does not grow for one transient flag.
     public let bufferState = PlaybackBufferState()
+    /// Whether the ready video host has applied the real aspect fit. The
+    /// loading spinner stays up until this is true.
+    public let videoLayout = VideoLayoutState()
 
     /// True while the view model is actively re-asserting playback after a
     /// committed seek (the post-seek "did it actually resume?" recovery loop).

@@ -132,6 +132,10 @@ public final class PlayerViewModel {
         switch phase {
         case .loading: return !engine.hasPresentedVideoFrame
         case .ready:
+            // A first frame is not enough: the loading host can still be showing
+            // the engine surface at full bounds until the ready host applies the
+            // real aspect fit. Keep the opaque spinner over that correction.
+            if !controls.videoLayout.isReady { return true }
             return (pendingNextEpisode != nil || awaitingFirstFrame || isRecoveringAfterForeground)
                 && !engine.hasPresentedVideoFrame
         case .failed: return false
@@ -1346,6 +1350,7 @@ public final class PlayerViewModel {
         streamingQuality.failureReport = nil
         streamingQuality.preparation = .requesting
         phase = .loading
+        controls.videoLayout.isReady = false
         controls.infoCard.chapters = []
         let bringUpStart = Date()
         bringUpStartedAt = bringUpStart

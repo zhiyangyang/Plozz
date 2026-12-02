@@ -24,27 +24,33 @@ public struct PlayerLoadingOverlay: View {
 
     public var body: some View {
         if viewModel?.showBringUpSpinner ?? true {
-            let speedText = networkSpeedText?()
-            if let viewModel, let options = viewModel.streamingOptions, options.quality != .original {
-                StreamingPlaybackLoadingView(
-                    options: options, provider: viewModel.streamingProviderName,
-                    phase: viewModel.streamingPreparation, transcoding: viewModel.streamingIsTranscoding,
-                    h264Fallback: viewModel.streamingUsedH264Fallback,
-                    hevcFallback: viewModel.streamingUsedHEVCFallback,
-                    networkSpeedText: speedText
-                )
-                .transition(.opacity)
-            } else {
-                LoadingMessagesView(
-                    spinnerTint: .white, messageColor: .white.opacity(0.85),
-                    showsMessages: !discMenuRequested && viewModel?.isDiscMenuPlayback != true,
-                    networkSpeedText: speedText
-                )
-                .accessibilityIdentifier("player-loading")
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .transition(.opacity)
+            ZStack {
+                // Keep the picture hidden while the ready host applies the real
+                // aspect fit. During `.loading` the engine has no frame to show,
+                // so the close button and loading chrome stay visible.
+                if viewModel?.phase == .ready {
+                    Color.black.ignoresSafeArea()
+                }
+                if let viewModel, let options = viewModel.streamingOptions, options.quality != .original {
+                    StreamingPlaybackLoadingView(
+                        options: options, provider: viewModel.streamingProviderName,
+                        phase: viewModel.streamingPreparation, transcoding: viewModel.streamingIsTranscoding,
+                        h264Fallback: viewModel.streamingUsedH264Fallback,
+                        hevcFallback: viewModel.streamingUsedHEVCFallback,
+                        networkSpeedText: networkSpeedText?()
+                    )
+                } else {
+                    LoadingMessagesView(
+                        spinnerTint: .white, messageColor: .white.opacity(0.85),
+                        showsMessages: !discMenuRequested && viewModel?.isDiscMenuPlayback != true,
+                        networkSpeedText: networkSpeedText?()
+                    )
+                    .accessibilityIdentifier("player-loading")
+                    .ignoresSafeArea()
+                }
             }
+            .allowsHitTesting(false)
+            .transition(.opacity)
         }
     }
 }
