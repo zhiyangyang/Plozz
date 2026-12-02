@@ -163,8 +163,7 @@ struct PlozziOSPlayerControlsOverlay: View {
                         VStack(spacing: 10) {
                             PlozziOSPlayerStatusStrip(
                                 title: viewModel.controls.title,
-                                networkSpeed: networkSpeed,
-                                usesCompactLayout: PlayerTouchLayout.usesCompactTransport(in: availableSize)
+                                networkSpeed: networkSpeed
                             )
                             .playerCameraSafeRow()
                             .reportSubtitleControlsFrame(

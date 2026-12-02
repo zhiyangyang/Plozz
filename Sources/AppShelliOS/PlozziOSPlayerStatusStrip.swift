@@ -67,7 +67,6 @@ struct PlozziOSPlayerStatusStrip: View {
     /// samples. Fixed values keep previews and tests deterministic.
     var networkSpeed: DeviceNetworkSpeedMonitor?
     var fixedBytesPerSecond: Double?
-    var usesCompactLayout = false
 
     @State private var battery = PlozziOSBatteryStatus()
 
@@ -106,18 +105,16 @@ struct PlozziOSPlayerStatusStrip: View {
                 Spacer(minLength: 12)
 
                 HStack(spacing: 5) {
-                    if !usesCompactLayout {
-                        Text(PlayerStatusMetrics.batteryPercent(level: battery.level))
-                            .monospacedDigit()
+                    if battery.isCharging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.green)
+                            .accessibilityHidden(true)
                     }
-                    ZStack {
-                        Image(systemName: PlayerStatusMetrics.batterySymbol(level: battery.level))
-                        if battery.isCharging {
-                            Image(systemName: "bolt.fill")
-                                .font(.system(size: 7, weight: .bold))
-                        }
-                    }
-                    .foregroundStyle(battery.isCharging ? .green : .white.opacity(0.92))
+                    Text(PlayerStatusMetrics.batteryPercent(level: battery.level))
+                        .monospacedDigit()
+                        .font(.footnote.weight(.semibold))
+                    PlozziOSBatteryGlyph(level: battery.level, isCharging: battery.isCharging)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityElement(children: .combine)
@@ -131,6 +128,39 @@ struct PlozziOSPlayerStatusStrip: View {
         }
         .onAppear { battery.start() }
         .onDisappear { battery.stop() }
+    }
+}
+
+/// A larger, level-accurate battery gauge. The SF Symbol batteries only come in
+/// quarter buckets and the status strip's old glyph was footnote-sized; this
+/// draws the actual fill and leaves the bolt as a separate, legible charging
+/// marker.
+private struct PlozziOSBatteryGlyph: View {
+    let level: Float?
+    let isCharging: Bool
+
+    private var fraction: CGFloat {
+        guard let level, level.isFinite else { return 0 }
+        return CGFloat(min(max(Double(level), 0), 1))
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .strokeBorder(.white.opacity(0.9), lineWidth: 1.2)
+                RoundedRectangle(cornerRadius: 1.8, style: .continuous)
+                    .fill(isCharging ? Color.green : Color.white.opacity(0.92))
+                    .frame(width: 19 * fraction, height: 8.5)
+                    .padding(.leading, 2.5)
+            }
+            .frame(width: 24, height: 14)
+
+            Capsule(style: .continuous)
+                .fill(.white.opacity(0.9))
+                .frame(width: 2, height: 6)
+        }
+        .accessibilityHidden(true)
     }
 }
 #endif

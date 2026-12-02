@@ -26,19 +26,12 @@ final class PlayerStatusMetricsTests: XCTestCase {
         )
     }
 
-    func testBatteryPercentAndBuckets() {
+    func testBatteryPercent() {
         XCTAssertEqual(PlayerStatusMetrics.batteryPercent(level: 0.75), "75%")
         XCTAssertEqual(PlayerStatusMetrics.batteryPercent(level: 1), "100%")
         XCTAssertEqual(PlayerStatusMetrics.batteryPercent(level: 0), "0%")
         XCTAssertEqual(PlayerStatusMetrics.batteryPercent(level: nil), "—")
         XCTAssertEqual(PlayerStatusMetrics.batteryPercent(level: -1), "—")
-
-        XCTAssertEqual(PlayerStatusMetrics.batterySymbol(level: 0.10), "battery.0percent")
-        XCTAssertEqual(PlayerStatusMetrics.batterySymbol(level: 0.20), "battery.25percent")
-        XCTAssertEqual(PlayerStatusMetrics.batterySymbol(level: 0.50), "battery.50percent")
-        XCTAssertEqual(PlayerStatusMetrics.batterySymbol(level: 0.80), "battery.75percent")
-        XCTAssertEqual(PlayerStatusMetrics.batterySymbol(level: 0.95), "battery.100percent")
-        XCTAssertEqual(PlayerStatusMetrics.batterySymbol(level: nil), "battery.0percent")
     }
 
     func testVideoSummaryUsesMeasuredRateAndFriendlyCodecNames() {

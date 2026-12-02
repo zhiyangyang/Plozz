@@ -41,19 +41,6 @@ public enum PlayerStatusMetrics {
         return "\(Int((min(level, 1) * 100).rounded()))%"
     }
 
-    /// The nearest SF Symbol battery bucket. Charging is drawn as a separate
-    /// bolt overlay so it works on every symbol set.
-    public static func batterySymbol(level: Float?) -> String {
-        guard let level, level.isFinite, level >= 0 else { return "battery.0percent" }
-        switch level {
-        case ..<0.13: return "battery.0percent"
-        case ..<0.38: return "battery.25percent"
-        case ..<0.63: return "battery.50percent"
-        case ..<0.88: return "battery.75percent"
-        default: return "battery.100percent"
-        }
-    }
-
     /// One line of codec / resolution / frame rate / measured bitrate for the
     /// diagnostics row above the timeline, e.g. `HEVC 2160p 29FPS 9.8 Mbps`.
     public static func videoSummary(_ diagnostics: PlaybackDiagnostics?) -> String? {
