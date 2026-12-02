@@ -151,7 +151,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.zhiyangyang.plozz${PLOZZ_ID_SUFFIX}
         PRODUCT_NAME: Plozz
-        TARGETED_DEVICE_FAMILY: "2"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # This personal build deliberately has no iCloud, push, or associated
         # domains. The empty branded entitlements keep those capabilities off.
