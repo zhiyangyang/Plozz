@@ -294,6 +294,12 @@ public protocol VideoEngine: AnyObject {
     /// user pauses).
     var isActivelyPlaying: Bool { get }
 
+    /// The video pipeline has delivered new frames, not merely made a first
+    /// frame available. Native playback overrides this with a short startup
+    /// probe; engines that do not probe default to true so this never gates
+    /// audio-only or test playback.
+    var hasAdvancingVideoFrames: Bool { get }
+
     /// Live decode/render telemetry (dropped frames, observed FPS, bitrate) for
     /// the diagnostics overlay. Engines backed by `AVPlayer` return `nil` (the
     /// sampler reads the access log instead); non-native engines (Plozzigen)
@@ -526,6 +532,7 @@ public extension VideoEngine {
     var isPlaybackPositionReady: Bool { status == .ready }
     var isRebuffering: Bool { false }
     var isActivelyPlaying: Bool { status == .ready && !isPaused && !isRebuffering }
+    var hasAdvancingVideoFrames: Bool { true }
 
     /// Default kinded-seek forwards to the unkinded variant, so existing
     /// engines that only know one seek mode keep working unchanged.
