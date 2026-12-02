@@ -36,6 +36,7 @@ struct PlozziOSPlaybackRequest: Identifiable {
 struct PlozziOSPlayerView: View {
     @Environment(PlozziOSAppModel.self) private var appModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let orientation: PlozziOSPlayerOrientation
     /// Installed by the enclosing navigation stack. Used by the Cast card's
     /// credit posters, which leave the film for a title's own page — the same
@@ -126,13 +127,17 @@ struct PlozziOSPlayerView: View {
                     )
                     .id(playerIdentity)
                     .id(playerIdentity)
+                    .transition(.opacity)
                 } else {
                     closeButton
+                        .transition(.opacity)
                 }
             } else {
                 closeButton
+                    .transition(.opacity)
             }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: viewModel?.showBringUpSpinner)
         .overlay { loadingOverlay }
         .overlay {
             if let viewModel, viewModel.controls.bufferState.isBuffering,
