@@ -354,6 +354,9 @@ struct SettingsSplitLayout: View {
             }
             .padding(.vertical, 8)
         }
+        #if os(iOS)
+        .settingsScrollIndicators()
+        #endif
         .scrollClipDisabled()
         // Moving focus up/down the list drives the live preview on the right.
         // When focus leaves the list it has gone into the detail pane: park the
@@ -496,6 +499,9 @@ private struct SettingsDetailContent: View {
             .padding(.leading, 80)
             .padding(.trailing, 120)
         }
+        #if os(iOS)
+        .settingsScrollIndicators()
+        #endif
     }
 }
 

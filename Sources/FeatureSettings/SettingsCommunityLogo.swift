@@ -3,37 +3,23 @@ import CoreUI
 import SwiftUI
 
 public struct SettingsCommunityLogo: View {
-    public enum Brand: String, CaseIterable, Sendable {
-        case discord = "DiscordLockup"
-        case github = "GitHubLockup"
-    }
-
-    private let brand: Brand
     private let height: CGFloat
 
-    public init(brand: Brand, height: CGFloat) {
-        self.brand = brand
+    public init(height: CGFloat) {
         self.height = height
     }
 
     public var body: some View {
-        Image(brand.rawValue)
+        Image("DiscordLockup")
             .renderingMode(.template)
             .resizable()
             .scaledToFit()
-            .frame(maxWidth: logoHeight * aspectRatio, maxHeight: logoHeight, alignment: .leading)
+            .frame(maxWidth: height * Self.aspectRatio, maxHeight: height, alignment: .leading)
             .frame(height: height, alignment: .leading)
             .plozzForeground(.primary)
             .accessibilityHidden(true)
     }
 
-    private var logoHeight: CGFloat {
-        // Discord's denser, wider artwork needs 75% height to match GitHub's visible ink area.
-        height * (brand == .discord ? 0.75 : 1)
-    }
-
-    private var aspectRatio: CGFloat {
-        brand == .discord ? 635.303 / 96 : 416.0 / 95
-    }
+    private static let aspectRatio: CGFloat = 635.303 / 96
 }
 #endif

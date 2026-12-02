@@ -22,6 +22,8 @@ private struct SettingsSignInTextFieldStyle: TextFieldStyle {
 public enum MobileSettingsMetrics {
     public static let pageInset: CGFloat = 16
     public static let sectionSpacing: CGFloat = 28
+    /// Keeps the native scroll indicator above the bottom scroll-edge effect.
+    public static let scrollIndicatorBottomInset: CGFloat = 64
     public static let groupCornerRadius: CGFloat = 26
     public static let rowInset: CGFloat = 16
     public static let rowVerticalInset: CGFloat = 10

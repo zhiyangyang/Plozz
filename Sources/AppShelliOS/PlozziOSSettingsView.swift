@@ -180,8 +180,6 @@ private enum PlozziOSSettingsDestination: Hashable {
     case servers
     case myLibraries
     case profile(ProfileSettingsCategory)
-    case diagnostics
-    case attributions
     case releaseNotes
 
     var isSearchResult: Bool {
@@ -396,6 +394,10 @@ private struct PlozziOSSettingsSplitView: View {
     /// sheet's `onDismiss`.
     @State private var selection: PlozziOSSettingsDestination? = .profile(.playback)
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    /// The default Playback pane builds a large List. Let the sheet commit its
+    /// first frame before constructing that subtree so the presentation is not
+    /// gated on the detail page's layout.
+    @State private var hasBuiltDetail = false
 
     @State private var confirmSignOutAll = false
     private var developerMode: DeveloperModeModel { .shared }
@@ -449,15 +451,9 @@ private struct PlozziOSSettingsSplitView: View {
                     PlozziOSSettingsVersionSection() {
                         settingsRow(.releaseNotes, title: "Release Notes", systemImage: "doc.text")
                     }
-                    PlozziOSCommunitySettingsSection()
 
                     SettingsSectionGroup("Privacy") {
                         PrivacyPolicyLink()
-                    }
-
-                    SettingsSectionGroup("Support") {
-                        settingsRow(.diagnostics, title: "Help & Diagnostics", systemImage: "ladybug")
-                        settingsRow(.attributions, title: SettingsCopy.attributions, systemImage: "doc.text.magnifyingglass")
                     }
                     // Hidden until Developer Mode is unlocked (tap Version seven
                     // times). Gating on the runtime flag rather than
@@ -497,12 +493,20 @@ private struct PlozziOSSettingsSplitView: View {
             NavigationStack {
                 ZStack {
                     SettingsPageBackground()
-                    settingsDetail
+                    if hasBuiltDetail {
+                        settingsDetail
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(detailIdentity)
                 .background {
                     SettingsCategoryNavigationReset(identity: detailIdentity)
+                }
+                .task {
+                    guard !hasBuiltDetail else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    hasBuiltDetail = true
                 }
             }
             .toolbar {
@@ -513,6 +517,7 @@ private struct PlozziOSSettingsSplitView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .onDisappear { hasBuiltDetail = false }
         // Switching profiles re-seals: an unlock proves who is standing there
         // now, not who was standing there for a different profile.
         .onChange(of: appModel.profiles.activeProfileID) { _, _ in
@@ -606,13 +611,6 @@ private func settingsRow(
                 onAddUser: onAddUser, canManageProviders: appModel.isActiveProfileAuthorized,
                 isPresented: selection == .profile(category)
             )
-        case .diagnostics:
-            PlozziOSDiagnosticsSettingsView(
-                appModel: appModel,
-                model: appModel.settings.diagnostics
-            )
-        case .attributions:
-            PlozziOSAttributionsView()
         case .releaseNotes:
             ReleaseNotesSettingsView(model: .shared)
         }
@@ -630,48 +628,6 @@ struct PlozziOSSignOutSettingsSection: View {
             .settingsActionRow()
             .accessibilityIdentifier("settings-sign-out-all")
         }
-    }
-}
-
-struct PlozziOSCommunitySettingsSection: View {
-    @ScaledMetric(relativeTo: .body) private var iconSize = 22
-
-    var body: some View {
-        SettingsSectionGroup("Community") {
-            communityLink(
-                Text(verbatim: "Discord"), icon: "DiscordMark",
-                url: AppLinks.discord
-            )
-            communityLink(
-                Text(verbatim: "GitHub"), icon: "GitHubMark",
-                url: AppLinks.repository
-            )
-        }
-    }
-
-    private func communityLink(
-        _ title: Text, icon: String, url: URL
-    ) -> some View {
-        Link(destination: url) {
-            HStack(spacing: 16) {
-                Label {
-                    title
-                } icon: {
-                    Image(icon)
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: iconSize, height: iconSize)
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.up.forward")
-                    .font(.subheadline.weight(.semibold))
-                    .plozzForeground(.secondary)
-                    .accessibilityHidden(true)
-            }
-        }
-        .accessibilityLabel(title)
     }
 }
 
@@ -826,28 +782,9 @@ private struct PlozziOSSettingsCompactMenu: View {
                     }
                     .settingsActionRow()
                 }
-                PlozziOSCommunitySettingsSection()
 
                 SettingsSectionGroup("Privacy") {
                     PrivacyPolicyLink()
-                }
-
-                SettingsSectionGroup("Support") {
-                    SettingsPageLink {
-                        PlozziOSDiagnosticsSettingsView(
-                            appModel: appModel,
-                            model: appModel.settings.diagnostics
-                        )
-                    } label: {
-                        Label("Help & Diagnostics", systemImage: "ladybug")
-                    }
-                    .settingsActionRow()
-                    SettingsPageLink {
-                        PlozziOSAttributionsView()
-                    } label: {
-                        Label(SettingsCopy.attributions, systemImage: "doc.text.magnifyingglass")
-                    }
-                    .settingsActionRow()
                 }
 
                 // Hidden until Developer Mode is unlocked (tap Version seven
@@ -1141,10 +1078,6 @@ private struct PlozziOSSettingsSearchDestination: View {
             .settingsPageSurface()
             .navigationTitle("Automatic Sign-In")
         case .accountLibraries: profilePage(.libraries)
-        case .diagnostics:
-            PlozziOSDiagnosticsSettingsView(
-                appModel: appModel, model: appModel.settings.diagnostics
-            )
         case .topShelf:
             PlozzStateView(icon: "magnifyingglass", title: "Setting unavailable")
         case .releaseNotes:
@@ -2326,48 +2259,6 @@ private struct PlozziOSNightShiftSettingsView: View {
             : NightShiftSettingsModel.fadeLabel(minutes: minutes)
     }
 }
-
-private struct PlozziOSAttributionsView: View {
-    var body: some View {
-        List {
-            Text(PlozzAttributions.introduction)
-                .font(.footnote)
-                .plozzForeground(.secondary)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            ForEach(PlozzAttributions.entries) { entry in
-                SettingsSectionGroup(verbatim: entry.title) {
-                    Text(verbatim: entry.detail)
-                    if !entry.licenses.isEmpty {
-                        PlozziOSLicenseBadges(licenses: entry.licenses)
-                    }
-                }
-            }
-        }
-        .settingsPageSurface()
-        .navigationTitle("Attributions")
-    }
-}
-
-private struct PlozziOSLicenseBadges: View {
-    let licenses: [PlozzAttributionLicense]
-
-    var body: some View {
-        HStack {
-            ForEach(licenses) { license in
-                Text(license.label)
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.tint.opacity(0.14), in: Capsule())
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(licenses.map(\.label).joined(separator: ", "))
-    }
-}
-
 
 private struct PlozziOSAutomaticSignInSettingsView: View {
     let appModel: PlozziOSAppModel

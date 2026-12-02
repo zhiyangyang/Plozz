@@ -612,11 +612,12 @@ simulator under the shared build lease, with a lane-private package workspace
 and retained result bundle. Its host and tests share only the `AppShelliOS`
 package product. `ServerSetupPresentationTests` checks rendered primary-button
 text in all themes, the native provider picker's logo bounds, and transparent
-WebDAV badge edges. `SettingsCommunityPresentationTests` renders the actual
-compact Settings root on phone-sized windows and the regular About page in
-both themes, checking that Discord, GitHub, and the QR disclosure remain
-reachable. The host includes the app's logos and release-note catalog so these
-checks exercise the real settings content, not an isolated QR-card fixture.
+WebDAV badge edges. `SettingsPresentationTests` renders the compact and regular
+Settings roots in both themes, checks the native title and category alignment,
+and exercises the release-note Discord entry. It also verifies that settings
+scroll indicators stop above the bottom scroll-edge effect. The host includes the
+app's logos and release-note catalog so these checks exercise the real settings
+content, not an isolated fixture.
 The received-setup summary is exercised with 25 servers,
 multiple sign-ins per server, and 40 profiles on compact/large phones, landscape,
 iPad-sized windows, accessibility text sizes, and right-to-left layout. Its

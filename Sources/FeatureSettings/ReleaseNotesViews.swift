@@ -82,7 +82,7 @@ public struct ReleaseNotesStartupView: View {
         case .discord:
             SettingsPanel {
                 VStack(alignment: .leading, spacing: 16) {
-                    SettingsCommunityLogo(brand: .discord, height: 32)
+                    SettingsCommunityLogo(height: 32)
                     Text("Join the new Discord community")
                         .font(.subheadline)
                         .plozzForeground(.secondary)

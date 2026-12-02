@@ -10,18 +10,11 @@ import Foundation
 public enum SettingsCopy {
     public static let sources: LocalizedStringResource = "Sources"
     public static let addSource: LocalizedStringResource = "Add Source"
-    public static let tvSources: LocalizedStringResource = "TV Sources"
-    public static let addTVSource: LocalizedStringResource = "Add TV Source"
 
     public static let libraries = LocalizedStringResource(
         "settings.nav.libraries",
         defaultValue: "Libraries",
         comment: "Navigation row and page heading for the screen listing the user's media libraries."
-    )
-    public static let attributions = LocalizedStringResource(
-        "settings.nav.attributions",
-        defaultValue: "Attributions",
-        comment: "Navigation row for the screen crediting third-party software and data sources."
     )
 
     // MARK: - Scope headers

@@ -55,7 +55,7 @@ public enum SettingsSearchPage: String, CaseIterable, Sendable {
     case heroContent, heroRatings, heroLibraries, heroCollections
     case homeRows, homeRowStyle, homeFiltering, homeLabels, continueWatching, libraries, cardLabels
     case externalPlayer, skipMarkers, topShelf
-    case downloads, profiles, diagnostics
+    case downloads, profiles
     case playbackAdvanced, streamingAdvanced
     case accountLibraries
     case releaseNotes
@@ -93,7 +93,6 @@ public enum SettingsSearchPage: String, CaseIterable, Sendable {
         case .topShelf: ["Top Shelf"]
         case .downloads: ["Downloads"]
         case .profiles: ["Automatic Sign-In"]
-        case .diagnostics: ["Help & Diagnostics"]
         case .playbackAdvanced: ["Playback", "Advanced"]
         case .streamingAdvanced: ["Playback", "Streaming quality", "Advanced"]
         case .accountLibraries: ["Libraries"]
@@ -116,7 +115,6 @@ public enum SettingsSearchPage: String, CaseIterable, Sendable {
         case .language: "globe"
         case .downloads: "arrow.down.circle"
         case .profiles: "person.crop.circle.badge.checkmark"
-        case .diagnostics: "ladybug"
         case .releaseNotes: "doc.text"
         }
     }

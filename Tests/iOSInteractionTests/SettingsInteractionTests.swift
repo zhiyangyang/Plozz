@@ -1212,12 +1212,19 @@ final class SettingsInteractionTests: XCTestCase {
                 XCTAssertTrue(row.isHittable)
             }
             capture("settings-everyone-\(arguments.joined())")
-            reveal(button("Help & Diagnostics"), settingsMenu: true)
+            for removed in ["Help & Diagnostics", "Attributions"] {
+                XCTAssertFalse(button(removed).exists, "Support row \(removed) must stay removed.")
+            }
+            for removed in ["Discord", "GitHub"] {
+                XCTAssertFalse(
+                    app.links[removed].exists || app.buttons[removed].exists,
+                    "Community row \(removed) must stay removed."
+                )
+            }
             XCTAssertTrue(app.staticTexts.matching(
                 NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "Version", "Version, ")
             ).firstMatch.exists)
-            XCTAssertTrue(app.links["Discord"].exists || app.buttons["Discord"].exists)
-            capture("settings-community-\(arguments.joined())")
+            capture("settings-without-community-support-\(arguments.joined())")
             app.terminate()
         }
     }
@@ -1806,7 +1813,7 @@ final class SettingsInteractionTests: XCTestCase {
         for title in [
             "Playback", "Subtitles", "Libraries", "Appearance", "Screens & Navigation",
             "Home", "App navigation", "Movie & show details", "Spoiler Protection", "Circadian Mode",
-            "Sources", "Downloads", "Help & Diagnostics", "Attributions"
+            "Sources", "Downloads"
         ] {
             openSettingsPage(title)
             app.terminate()

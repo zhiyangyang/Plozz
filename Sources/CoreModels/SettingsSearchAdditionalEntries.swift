@@ -178,10 +178,6 @@ extension SettingsSearchCatalog {
               keywords: "account profile sources libraries watching as server user"),
         .init("cross-server-watch-sync", page: .playback, title: "Sync watch state across servers",
               keywords: "watch state synchronize watched progress across servers"),
-        .init("playback-diagnostics-overlay", page: .diagnostics, title: "Playback Diagnostics Overlay",
-              keywords: "diagnostics privacy logs errors performance troubleshooting"),
-        .init("home-performance-overlay", page: .diagnostics, title: "Home Performance Overlay",
-              keywords: "diagnostics privacy logs errors performance troubleshooting"),
         .init("release-notes-startup", page: .releaseNotes, title: "Show release notes on startup",
               keywords: "what is new changelog updates startup new versions"),
     ]
