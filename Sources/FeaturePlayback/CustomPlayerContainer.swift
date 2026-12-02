@@ -374,6 +374,9 @@ final class PlayerInputViewController: UIViewController, UIGestureRecognizerDele
     /// Drives the subtitle timeline off the engine clock every frame. The model
     /// only republishes on cue-boundary crossings, so this stays cheap.
     private var subtitleClock: CADisplayLink?
+    /// Holds the bring-up cover until the media clock actually advances, not
+    /// merely until AVPlayer reports `.playing`.
+    private var playbackStartGate = PlaybackStartGate()
 
     private let playerInputView = PlayerInputView()
     private let videoPresentation = VideoPresentationView(frame: .zero)
@@ -751,9 +754,15 @@ final class PlayerInputViewController: UIViewController, UIGestureRecognizerDele
         if let bufferedSeconds = resolution.bufferedSeconds { model.bufferedSeconds = bufferedSeconds }
         if let isPaused = resolution.isPaused { model.isPaused = isPaused }
         model.bufferState.isBuffering = engine.isRebuffering && !model.isScrubbing && !model.isPaused
-        if !model.videoLayout.hasStartedPlaying, engine.isActivelyPlaying {
-            // A displayed first frame is not playback. Keep the shared loading
-            // indicator until the engine is truly advancing (audio/video live).
+        let clockAdvanced = playbackStartGate.update(
+            currentTime: engine.currentTime,
+            isPlaying: engine.isActivelyPlaying && !engine.isPaused,
+            hasStarted: model.videoLayout.hasStartedPlaying
+        )
+        if clockAdvanced, !model.videoLayout.hasStartedPlaying {
+            // A displayed first frame and `.playing` are not enough: the media
+            // clock can stay frozen while audio/decoding starts. Keep the cover
+            // until real progress, so the dead window never looks like stutter.
             model.videoLayout.hasStartedPlaying = true
         }
 
