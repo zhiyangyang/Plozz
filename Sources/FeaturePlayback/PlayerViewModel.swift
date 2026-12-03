@@ -2212,17 +2212,12 @@ public final class PlayerViewModel {
             item: request.item, title: titles.primary, subtitle: titles.secondary,
             position: startPosition
         )
-        // Native playback prepares the item, track selections, and seek while
-        // paused. Keep direct callers (tests/integration harnesses) on the
-        // automatic path, but let the player own the single start below.
-        let nativeEngine = engine as? NativeVideoEngine
-        nativeEngine?.playsAutomaticallyOnLoad = false
+        // Prepare the item, seek, and track selections while the engine is
+        // paused; the player owns the single start below. Engines that only
+        // implement `load` fall back to their own load behavior.
         isPreparingPlaybackStart = true
-        defer {
-            nativeEngine?.playsAutomaticallyOnLoad = true
-            isPreparingPlaybackStart = false
-        }
-        await engine.load(request: request, startPosition: startPosition)
+        defer { isPreparingPlaybackStart = false }
+        await engine.prepare(request: request, startPosition: startPosition)
         guard !Task.isCancelled, dynamicRangeLoadGeneration == rangeLoadGeneration, !didStop else {
             return
         }
@@ -2269,9 +2264,6 @@ public final class PlayerViewModel {
         subtitleController.applyImportedAudioIfPossible()
         await engine.awaitPlaybackPreparation()
         guard !didStop, dynamicRangeLoadGeneration == rangeLoadGeneration, !Task.isCancelled else { return }
-        // Let the ready host mount and lay out the video surface before playback
-        // starts; the pause branch still shows the fitted first frame.
-        await Task.yield()
         if intendsPlayback {
             engine.play()
         } else {

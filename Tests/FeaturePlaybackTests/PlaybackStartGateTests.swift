@@ -17,15 +17,6 @@ final class PlaybackStartGateTests: XCTestCase {
         XCTAssertTrue(gate.update(currentTime: 220.5, isPlaying: true, hasStarted: false))
     }
 
-    func testClockProgressWithoutAdvancingVideoFramesDoesNotReveal() {
-        var gate = PlaybackStartGate()
-        XCTAssertFalse(gate.update(currentTime: 220, isPlaying: true, hasStarted: false))
-        XCTAssertFalse(gate.update(currentTime: 220.5, isPlaying: false, hasStarted: false))
-        XCTAssertFalse(gate.update(currentTime: 221.5, isPlaying: true, hasStarted: false),
-                       "Progress accumulated before frames arrived must be discarded")
-        XCTAssertTrue(gate.update(currentTime: 222, isPlaying: true, hasStarted: false))
-    }
-
     func testPauseDuringStartupResetsProgress() {
         var gate = PlaybackStartGate()
         XCTAssertFalse(gate.update(currentTime: 220, isPlaying: true, hasStarted: false))

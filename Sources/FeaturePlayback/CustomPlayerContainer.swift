@@ -756,8 +756,7 @@ final class PlayerInputViewController: UIViewController, UIGestureRecognizerDele
         model.bufferState.isBuffering = engine.isRebuffering && !model.isScrubbing && !model.isPaused
         let clockAdvanced = playbackStartGate.update(
             currentTime: engine.currentTime,
-            isPlaying: engine.isActivelyPlaying && !engine.isPaused
-                && engine.hasAdvancingVideoFrames,
+            isPlaying: engine.isActivelyPlaying && !engine.isPaused,
             hasStarted: model.videoLayout.hasStartedPlaying
         )
         if clockAdvanced, !model.videoLayout.hasStartedPlaying {

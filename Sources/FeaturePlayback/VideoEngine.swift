@@ -134,9 +134,14 @@ public protocol VideoEngine: AnyObject {
     /// fallback, which re-resolves and reloads).
     func load(request: PlaybackRequest, startPosition: TimeInterval) async
 
-    /// Waits for asynchronous preparation started by `load` or load-time track
-    /// selection to settle before the owner starts playback. Engines without
-    /// deferred preparation return immediately.
+    /// Builds and prepares playback without starting it. The owner can apply
+    /// track selections and then call `play()` once, matching a prepare-then-play
+    /// startup sequence. Engines that do not implement this fall back to `load`.
+    func prepare(request: PlaybackRequest, startPosition: TimeInterval) async
+
+    /// Waits for asynchronous preparation started by `prepare` or load-time
+    /// track selection to settle before the owner starts playback. Engines
+    /// without deferred preparation return immediately.
     func awaitPlaybackPreparation() async
 
     /// Resumes playback.
@@ -299,11 +304,6 @@ public protocol VideoEngine: AnyObject {
     /// user pauses).
     var isActivelyPlaying: Bool { get }
 
-    /// The video pipeline has delivered new frames, not merely made a first
-    /// frame available. Native playback overrides this with a short startup
-    /// probe; engines that do not probe default to true so this never gates
-    /// audio-only or test playback.
-    var hasAdvancingVideoFrames: Bool { get }
 
     /// Live decode/render telemetry (dropped frames, observed FPS, bitrate) for
     /// the diagnostics overlay. Engines backed by `AVPlayer` return `nil` (the
@@ -435,6 +435,21 @@ public protocol VideoEngine: AnyObject {
 public extension VideoEngine {
     var canChangeDolbyVisionFELConversion: Bool { false }
     var canChangeVideoUpscaling: Bool { false }
+
+    /// Default: engines that only know `load` are prepared by loading them.
+    /// Their load path may start playback; callers that need a strict paused
+    /// preparation should implement `prepare` explicitly (Native does).
+    func prepare(request: PlaybackRequest, startPosition: TimeInterval) async {
+        await load(request: request, startPosition: startPosition)
+    }
+
+    /// Default for engines that implement `prepare`: load means prepare, then
+    /// start exactly once. Engines with their own `load` keep that behavior.
+    func load(request: PlaybackRequest, startPosition: TimeInterval) async {
+        await prepare(request: request, startPosition: startPosition)
+        play()
+    }
+
     func awaitPlaybackPreparation() async {}
     func setVideoUpscaling(_ selection: VideoUpscaling) async throws {
         throw AppError.unknown("This playback route cannot change upscaling.")
@@ -538,7 +553,6 @@ public extension VideoEngine {
     var isPlaybackPositionReady: Bool { status == .ready }
     var isRebuffering: Bool { false }
     var isActivelyPlaying: Bool { status == .ready && !isPaused && !isRebuffering }
-    var hasAdvancingVideoFrames: Bool { true }
 
     /// Default kinded-seek forwards to the unkinded variant, so existing
     /// engines that only know one seek mode keep working unchanged.

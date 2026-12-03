@@ -129,10 +129,6 @@ public final class NativeVideoEngine: VideoEngine {
     @ObservationIgnored private var fallbackMonitorTask: Task<Void, Never>?
     @ObservationIgnored private var lifecycleDiagnostics: NativePlaybackLifecycleDiagnostics?
     @ObservationIgnored private var startupResume: NativeStartupResume?
-    /// Direct callers (tests, integration harnesses) still get playback from
-    /// `load`. The player view model turns this off so it can configure tracks
-    /// and start exactly once after preparation.
-    var playsAutomaticallyOnLoad = true
     /// Detects an item that decodes audio but renders **no video frames** (e.g.
     /// HEVC AVPlayer can't display) so we can swap to the on-device engine.
     @ObservationIgnored private var missingVideoProbeTask: Task<Void, Never>?
@@ -177,12 +173,6 @@ public final class NativeVideoEngine: VideoEngine {
     /// surface instead of forcing the SwiftUI layer to rebuild it.
     @ObservationIgnored private var videoOutputView: PlayerLayerView?
     #endif
-    /// Short-lived startup probe: counts real decoded video buffers, not merely
-    /// an `AVPlayerLayer` that is ready for display.
-    @ObservationIgnored private var startupVideoOutput: AVPlayerItemVideoOutput?
-    @ObservationIgnored private var startupVideoProbeTask: Task<Void, Never>?
-    public private(set) var hasAdvancingVideoFrames = false
-
     public init(
         style: SubtitleStyle = .default,
         authenticatedHTTPResolver: (any AuthenticatedHTTPResourceResolving)? = nil,
@@ -237,7 +227,9 @@ public final class NativeVideoEngine: VideoEngine {
 
     // MARK: - Lifecycle
 
-    public func load(request: PlaybackRequest, startPosition: TimeInterval) async {
+    /// Native preparation stops at a paused, ready item. `VideoEngine.load`
+    /// supplies the default "prepare then play" behavior for direct callers.
+    public func prepare(request: PlaybackRequest, startPosition: TimeInterval) async {
         guard !Task.isCancelled else { return }
         activePictureSourceID = UUID()
         loadGeneration &+= 1
@@ -257,7 +249,6 @@ public final class NativeVideoEngine: VideoEngine {
         #endif
         status = .loading
         loadFailure = nil
-        hasAdvancingVideoFrames = false
         // Tear down any previous player (e.g. a failed direct-play attempt being
         // retried under a transcode) without reporting a stop.
         teardownPlayer()
@@ -432,15 +423,10 @@ public final class NativeVideoEngine: VideoEngine {
 
         installTimeObserver(on: player)
         status = .ready
-        if playsAutomaticallyOnLoad {
-            isPaused = false
-            startPlayback(player)
-        } else {
-            // The player view model configures audio/subtitle selections after
-            // this returns and then starts playback once from a fully prepared
-            // item, matching the startup sequence that starts smoothly.
-            isPaused = true
-        }
+        // The owner configures tracks and starts playback once after this
+        // returns. Direct `load` callers use the protocol default that calls
+        // `play()` immediately after preparation.
+        isPaused = true
         if MediaChapter.normalized(request.chapters, duration: request.item.runtime).isEmpty {
             loadChapters(asset: item.asset, item: item, generation: generation)
         }
@@ -623,7 +609,6 @@ public final class NativeVideoEngine: VideoEngine {
         } else if request?.streamURL?.isFileURL == true {
             // Local files have no network buffer to fill.
             player.playImmediately(atRate: Float(currentPlaybackRate))
-            hasAdvancingVideoFrames = true
         } else {
             // Remote direct play must honor AVPlayer's automatic buffering.
             // Starting immediately with only the first couple of seconds loaded
@@ -635,91 +620,6 @@ public final class NativeVideoEngine: VideoEngine {
                 player.rate = Float(currentPlaybackRate)
             }
         }
-        startStartupVideoProbeIfNeeded(player: player)
-    }
-
-    /// Counts decoded video buffers for a short startup window. `AVPlayerLayer`
-    /// can be ready for display while the clock is still audio-only or frozen;
-    /// the bring-up cover should wait for actual frame delivery.
-    private func startStartupVideoProbeIfNeeded(player: AVPlayer) {
-        guard startupVideoProbeTask == nil, !hasAdvancingVideoFrames,
-              let item = player.currentItem else { return }
-        guard request?.sourceMetadata?.video != nil else {
-            hasAdvancingVideoFrames = true
-            return
-        }
-        // This probe targets ordinary remote file playback, where the clock can
-        // start before video. HLS and transcodes already have their own buffering
-        // behavior; do not add another consumer there.
-        if request?.isTranscoding == true || request?.isManifestStream == true {
-            hasAdvancingVideoFrames = true
-            return
-        }
-        let output = AVPlayerItemVideoOutput(outputSettings: nil)
-        output.suppressesPlayerRendering = false
-        item.add(output)
-        startupVideoOutput = output
-        let started = Date()
-        startupVideoProbeTask = Task { @MainActor [weak self, weak player, weak item] in
-            defer { self?.startupVideoProbeTask = nil }
-            var frames = 0
-            var lastFrameTime: TimeInterval?
-            while !Task.isCancelled {
-                guard let self, let player, let item, player.currentItem === item,
-                      self.startupVideoOutput === output else { return }
-                let time = player.currentTime()
-                var displayTime = CMTime.zero
-                if output.hasNewPixelBuffer(forItemTime: time),
-                   output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: &displayTime) != nil {
-                    let seconds = displayTime.seconds.isFinite ? displayTime.seconds : time.seconds
-                    if let last = lastFrameTime {
-                        if seconds > last + 0.001 {
-                            frames += 1
-                            lastFrameTime = seconds
-                        }
-                    } else if seconds.isFinite {
-                        lastFrameTime = seconds
-                        frames = 1
-                    }
-                    if frames >= 3 {
-                        self.hasAdvancingVideoFrames = true
-                        HandoffDiagnostics.emit(
-                            "native VIDEO_FRAMES first=\(HandoffDiagnostics.ms(started))"
-                        )
-                        self.finishStartupVideoProbe(item: item, output: output)
-                        return
-                    }
-                }
-                if Date().timeIntervalSince(started) >= 6 {
-                    // Audio-only items and engine paths that do not vend pixel
-                    // buffers must not strand the bring-up cover. Six seconds is
-                    // above the observed startup clock freeze but still bounded.
-                    self.hasAdvancingVideoFrames = true
-                    HandoffDiagnostics.emit(
-                        "native VIDEO_FRAMES timeout=\(HandoffDiagnostics.ms(started))"
-                    )
-                    self.finishStartupVideoProbe(item: item, output: output)
-                    return
-                }
-                do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
-            }
-        }
-    }
-
-    private func finishStartupVideoProbe(item: AVPlayerItem, output: AVPlayerItemVideoOutput) {
-        if startupVideoOutput === output { startupVideoOutput = nil }
-        item.remove(output)
-        startupVideoProbeTask?.cancel()
-        startupVideoProbeTask = nil
-    }
-
-    private func stopStartupVideoProbe() {
-        startupVideoProbeTask?.cancel()
-        startupVideoProbeTask = nil
-        if let output = startupVideoOutput, let item = player?.currentItem {
-            item.remove(output)
-        }
-        startupVideoOutput = nil
     }
 
     public func pause() {
@@ -1033,21 +933,41 @@ public final class NativeVideoEngine: VideoEngine {
         // Never probe HDR/Dolby Vision — protect the validated AVPlayer HDR path.
         guard HDRDisplayMode(request.sourceMetadata) == .sdr else { return }
 
-        let output = AVPlayerItemVideoOutput(outputSettings: nil)
-        item.add(output)
-        missingVideoProbe = (item, output)
-
         missingVideoProbeTask = Task { [weak self] in
-            // Require this many seconds of *advancing* playback with no video frame
-            // before declaring the video undecodable (generous, to avoid tripping
-            // on slow starts / buffering).
+            // Let the normal video pipeline settle first. Attaching a second
+            // AVPlayerItemVideoOutput during bring-up forced the decoder down a
+            // pixel-buffer path and delayed the first moving frames.
+            var startupAdvance: Double = 0
+            var startupLast = Double.nan
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard !Task.isCancelled, let self, let player = self.player,
+                      player.currentItem === item else { return }
+                guard player.timeControlStatus == .playing else { continue }
+                let now = player.currentTime().seconds
+                if now.isFinite, startupLast.isFinite, now > startupLast {
+                    startupAdvance += now - startupLast
+                }
+                if now.isFinite { startupLast = now }
+                if startupAdvance >= 2 { break }
+            }
+
+            guard !Task.isCancelled, let self, let player = self.player,
+                  player.currentItem === item else { return }
+
+            let output = AVPlayerItemVideoOutput(outputSettings: nil)
+            item.add(output)
+            self.missingVideoProbe = (item, output)
+
+            // Require several seconds of *advancing* playback with no video frame
+            // before declaring the video undecodable.
             let requiredAdvance: Double = 4
             var advanced: Double = 0
             var lastSeconds = Double.nan
 
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 300_000_000)
-                guard !Task.isCancelled, let self, let player = self.player,
+                guard !Task.isCancelled, let player = self.player,
                       player.currentItem === item else { return }
 
                 // A decoded frame appeared → video is fine; drop the probe.
@@ -1137,8 +1057,6 @@ public final class NativeVideoEngine: VideoEngine {
         }
         endOfPlaybackObserver = nil
         removeTimeObserver()
-        stopStartupVideoProbe()
-        hasAdvancingVideoFrames = false
         #if canImport(UIKit)
         videoOutputView?.player = nil
         #endif
@@ -1177,11 +1095,21 @@ public final class NativeVideoEngine: VideoEngine {
         activePictureSeeks += 1
         let target = seekTarget(seconds, item: item)
         let time = CMTime(seconds: target, preferredTimescale: 600)
-        let toleranceSeconds: TimeInterval = kind == .fast ? 5 : 1
-        let tolerance = CMTime(seconds: toleranceSeconds, preferredTimescale: 600)
+        // Swiftfin uses a zero-tolerance startup seek. Keep the wider landing
+        // check so AVPlayer's exact frame decode does not look like a failure.
+        let seekToleranceSeconds: TimeInterval
+        if kind == .fast {
+            seekToleranceSeconds = 5
+        } else if request?.isManifestStream == true || request?.isTranscoding == true {
+            seekToleranceSeconds = 1
+        } else {
+            seekToleranceSeconds = 0
+        }
+        let landingTolerance: TimeInterval = kind == .fast ? 5 : 1
+        let tolerance = CMTime(seconds: seekToleranceSeconds, preferredTimescale: 600)
         let generation = loadGeneration
         HandoffDiagnostics.emit(
-            "native RESUME_SEEK_BEGIN generation=\(loadGeneration) target=\(String(format: "%.2f", target)) status=\(item.status.rawValue)"
+            "native RESUME_SEEK_BEGIN generation=\(loadGeneration) target=\(String(format: "%.2f", target)) tolerance=\(String(format: "%.2f", seekToleranceSeconds)) status=\(item.status.rawValue)"
         )
         player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self, weak player] finished in
             Task { @MainActor in
@@ -1191,7 +1119,7 @@ public final class NativeVideoEngine: VideoEngine {
                 let position = player?.currentTime().seconds ?? .nan
                 let landed = NativeStartupResume.didLand(
                     finished: finished, position: position,
-                    target: target, tolerance: toleranceSeconds
+                    target: target, tolerance: landingTolerance
                 )
                 HandoffDiagnostics.emit(
                     "native RESUME_SEEK_END generation=\(generation) finished=\(finished)"
