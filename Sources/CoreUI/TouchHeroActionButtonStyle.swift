@@ -11,12 +11,18 @@ public struct TouchHeroActionButtonStyle: ButtonStyle {
     private let circular: Bool
     /// Optional emphasis for a primary action; nil keeps its natural size and wrapping fallback.
     private let minimumWidth: CGFloat?
+    /// Fill the available width instead of hugging the label.
+    private let stretched: Bool
     @Environment(\.themePalette) private var palette
 
-    public init(kind: Kind, circular: Bool = false, minimumWidth: CGFloat? = nil) {
+    public init(
+        kind: Kind, circular: Bool = false, minimumWidth: CGFloat? = nil,
+        stretched: Bool = false
+    ) {
         self.kind = kind
         self.circular = circular
         self.minimumWidth = minimumWidth
+        self.stretched = stretched
     }
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -51,7 +57,11 @@ public struct TouchHeroActionButtonStyle: ButtonStyle {
                 .foregroundStyle(kind == .primary ? palette.backgroundBase : palette.primaryText)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
-                .frame(minWidth: minimumWidth, minHeight: 48)
+                .frame(
+                    minWidth: minimumWidth,
+                    maxWidth: stretched ? .infinity : nil,
+                    minHeight: 48
+                )
                 .background {
                     // Bounded corners keep multiline and accessibility-size text
                     // inside the surface instead of turning tall buttons into ovals.

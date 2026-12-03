@@ -81,17 +81,6 @@ public final class ItemDetailViewModel {
     @ObservationIgnored public private(set) var isRestoringSnapshot = false
     @ObservationIgnored private var collectionLoadGeneration: UInt64 = 0
 
-    /// Local, playable extras for the active source. Loaded independently from
-    /// the detail so missing or unavailable bonus material never blocks the page.
-    private var resolvedExtrasState: LoadState<[MediaExtra]> = .idle
-    public private(set) var extrasState: LoadState<[MediaExtra]> {
-        get {
-            guard case .loaded(let extras) = resolvedExtrasState else { return resolvedExtrasState }
-            return extras.isEmpty ? .empty : .loaded(extras)
-        }
-        set { resolvedExtrasState = newValue }
-    }
-
     /// Episodes for each season of a series, loaded lazily the first time a
     /// season is shown/focused and cached so re-focusing a tab is instant. Keyed
     /// by season id. Observed by `SeriesDetailView` to populate its episode rail.
@@ -458,7 +447,7 @@ public final class ItemDetailViewModel {
     /// to completion on the next page's back — the cooperative-pool starvation
     /// that left a freshly-opened detail's `provider.item` unscheduled for 15–20s
     /// after tapping through several titles. Ratings are awaited on the `load()`
-    /// path (see ``runRatingsAndExtras(for:)``).
+    /// path (see ``runRatingsEnrichment(for:)``).
     private nonisolated(unsafe) var enrichmentTask: Task<Void, Never>?
     @ObservationIgnored private var episodePrefetchTask: Task<Void, Never>?
     /// Season whose episodes the viewer most recently had on screen; the snapshot
@@ -850,9 +839,8 @@ public final class ItemDetailViewModel {
                 guard !Task.isCancelled, isCurrent() else { return }
                 // Ordinary enrichment remain on the existing load
                 // path. Optional server ratings run independently of completion.
-                await runRatingsAndExtras(
+                await runRatingsEnrichment(
                     for: item,
-                    children: fetchedChildren,
                     provider: loadProvider,
                     sourceGeneration: loadSourceGeneration
                 )
@@ -880,9 +868,8 @@ public final class ItemDetailViewModel {
                 // A film has related titles too. This sat only in the container
                 // branch above, so the row simply never loaded on a movie page —
                 // it looked like a matching failure and was a missing call.
-                await runRatingsAndExtras(
+                await runRatingsEnrichment(
                     for: item,
-                    children: [],
                     provider: loadProvider,
                     sourceGeneration: loadSourceGeneration
                 )
@@ -980,7 +967,7 @@ public final class ItemDetailViewModel {
     /// thread pool.
     ///
     /// External ratings are NOT started here: those resolve on the
-    /// awaited `load()` path (see ``runRatingsAndExtras(for:)``) so that opening
+    /// awaited `load()` path (see ``runRatingsEnrichment(for:)``) so that opening
     /// a detail deterministically populates its rating badges,
     /// while this speculative discovery stays decoupled and droppable.
     private func startSpeculativeEnrichment(for item: MediaItem) {
@@ -1128,114 +1115,17 @@ public final class ItemDetailViewModel {
         }
     }
 
-    /// Resolves ratings and extras concurrently on the awaited `load()` path.
-    private func runRatingsAndExtras(
+    /// Resolves optional server ratings on the awaited `load()` path. Extras
+    /// are no longer part of this page, so this never makes a bonus-material
+    /// request during bring-up.
+    private func runRatingsEnrichment(
         for item: MediaItem,
-        children: [MediaItem],
         provider: any MediaProvider,
         sourceGeneration: UInt64
     ) async {
-        async let ratingsDone: Void = enrichRatings(
+        await enrichRatings(
             for: item,
             provider: provider,
-            sourceGeneration: sourceGeneration
-        )
-        async let extrasDone: Void = loadExtras(
-            for: item,
-            children: children,
-            provider: provider,
-            sourceGeneration: sourceGeneration
-        )
-        _ = await ratingsDone
-        _ = await extrasDone
-    }
-
-    /// Loads the active item's local extras. A series aggregates its own extras
-    /// with season-owned extras, preserving parent/season order without crawling
-    /// every episode. Episode-owned extras are requested only on Episode Info.
-    private func loadExtras(
-        for item: MediaItem,
-        children: [MediaItem],
-        provider: any MediaProvider,
-        sourceGeneration: UInt64
-    ) async {
-        guard !Task.isCancelled, self.sourceGeneration == sourceGeneration else { return }
-        extrasState = .loading
-
-        let owners = [item] + (
-            item.kind == .series
-                ? children.filter { $0.kind == .season }
-                : []
-        )
-        var results: [(Int, Result<[MediaExtra], AppError>)] = []
-        let indexedOwners = Array(owners.enumerated())
-        for batchStart in stride(from: 0, to: indexedOwners.count, by: 4) {
-            guard !Task.isCancelled else { return }
-            let batchEnd = min(batchStart + 4, indexedOwners.count)
-            let batch = indexedOwners[batchStart..<batchEnd]
-            let batchResults = await withTaskGroup(
-                of: (Int, Result<[MediaExtra], AppError>).self,
-                returning: [(Int, Result<[MediaExtra], AppError>)].self
-            ) { group in
-                for (index, owner) in batch {
-                    group.addTask {
-                        do {
-                            return (
-                                index,
-                                .success(
-                                    try await provider.extras(for: owner.id)
-                                        .map { $0.attaching(to: owner) }
-                                )
-                            )
-                        } catch let error as AppError {
-                            return (index, .failure(error))
-                        } catch is CancellationError {
-                            return (index, .failure(.cancelled))
-                        } catch {
-                            return (index, .failure(.unknown(String(describing: error))))
-                        }
-                    }
-                }
-                var collected: [(Int, Result<[MediaExtra], AppError>)] = []
-                for await result in group {
-                    collected.append(result)
-                }
-                return collected
-            }
-            results.append(contentsOf: batchResults)
-        }
-        results.sort { $0.0 < $1.0 }
-
-        guard !Task.isCancelled, isStillLoaded(item, sourceGeneration: sourceGeneration) else {
-            return
-        }
-
-        let loaded = results.flatMap { _, result -> [MediaExtra] in
-            guard case let .success(extras) = result else { return [] }
-            return extras
-        }
-        if !loaded.isEmpty {
-            let tagged = loaded.map { extra in
-                guard let activeSourceAccountID else { return extra }
-                return extra.taggingSource(activeSourceAccountID)
-            }
-            extrasState = .loaded(MediaExtra.ordered(tagged))
-        } else if let failure = results.compactMap({ _, result -> AppError? in
-            guard case let .failure(error) = result, error != .cancelled else { return nil }
-            return error
-        }).first {
-            extrasState = .failed(failure)
-        } else {
-            extrasState = .empty
-        }
-    }
-
-    public func retryExtras() async {
-        guard let detail = state.value, let activeProvider else { return }
-        await loadExtras(
-            for: detail.item,
-            children: detail.children,
-            provider: activeProvider,
             sourceGeneration: sourceGeneration
         )
     }
@@ -1350,13 +1240,6 @@ public final class ItemDetailViewModel {
                 }
                 return updated
             }
-        }
-        if case let .loaded(extras) = resolvedExtrasState {
-            extrasState = .loaded(extras.map { extra in
-                var copy = extra
-                copy.item = mutation.applied(to: extra.item)
-                return copy
-            })
         }
         if targetsDetail {
             applyUnifiedWatchState()
@@ -1479,12 +1362,7 @@ public final class ItemDetailViewModel {
             guard !Task.isCancelled, isCurrent() else { return }
         }
         guard !Task.isCancelled else { return }
-        async let extras: Void = loadExtras(
-            for: item, children: children, provider: provider,
-            sourceGeneration: reloadSourceGeneration
-        )
         await enrichRatings(for: item, provider: provider, sourceGeneration: reloadSourceGeneration)
-        _ = await extras
     }
 
     /// Refreshes resume context without restarting unrelated metadata enrichment.
@@ -1664,7 +1542,6 @@ public final class ItemDetailViewModel {
         activeSourceAccountID = accountID
         nativeDetailItem = nil
         artworkSourceIsReady = false
-        extrasState = .loading
         seasonLoadingResumeSourceGeneration = sourceGeneration
 
         // Drop the old server's per-season episode caches so the rail reloads from

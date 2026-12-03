@@ -125,9 +125,21 @@ enum PlozziOSHeroMetrics {
                 accessibilityExtra: accessibilityExtra
             )
         }
-        let base: CGFloat = surfaceRole == .detail ? 760 : 680
-        let detailExtra = surfaceRole == .detail ? detailContentTopInset : 0
-        return base + accessibilityExtra + detailExtra
+        if surfaceRole == .detail {
+            // The detail page is a page, not a full-screen splash: keep enough
+            // artwork for the wordmark while leaving the first cast rail visible
+            // on an iPad's first screen. Clamp so a very short window still has
+            // room for the two-column foreground and a very tall one does not
+            // turn the hero back into a full-screen stage.
+            let preferred: CGFloat
+            if let containerHeight, containerHeight.isFinite, containerHeight > 0 {
+                preferred = min(max(containerHeight * 0.60, 480), 620)
+            } else {
+                preferred = 520
+            }
+            return preferred + accessibilityExtra
+        }
+        return 680 + accessibilityExtra
     }
 
 }
@@ -242,6 +254,16 @@ enum PlozziOSPageLayout {
     static func heroTextMaxWidth(for style: HeroArtworkStyle) -> CGFloat {
         style == .compactPortrait ? 500 : 480
     }
+
+    /// Landscape detail foreground: a fixed wordmark/action column, then a
+    /// flexible information column. The total is capped so the page keeps a
+    /// measured text column instead of stretching the synopsis across the pane.
+    static let detailHeroActionColumnWidth: CGFloat = 280
+    static let detailHeroInfoColumnMinimumWidth: CGFloat = 340
+    static let detailHeroInfoColumnMaxWidth: CGFloat = 700
+    static let detailHeroForegroundMaxWidth: CGFloat = 1_040
+    static let detailHeroTwoColumnMinimumWidth: CGFloat =
+        detailHeroActionColumnWidth + 32 + detailHeroInfoColumnMinimumWidth
 
     static func homeTextMaxWidth(
         for style: HeroArtworkStyle, logoSize: HeroLogoSize, isRunningOnMac: Bool = false
@@ -1873,6 +1895,7 @@ struct PlozziOSHomeHeroForeground: View {
 
 struct PlozziOSDetailHeroForeground: View {
     @Environment(\.plozzArtworkPolicy) private var artworkPolicy
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.themePalette) private var palette
     @State private var isVersionPickerPresented = false
     @State var sourceMenu = PlaybackSourceMenuState()
@@ -2036,11 +2059,64 @@ struct PlozziOSDetailHeroForeground: View {
     }
 
     var body: some View {
-        // ViewThatFits evaluates several layouts; resolve authority/status once,
-        // not again for every candidate and every derived action getter.
+        // Resolve authority/status once, not again for every layout candidate and
+        // every derived action getter.
         let entries = actions
         let extras = orderedInlineExtras(from: entries)
         let parentNavigationEntry = entries.first { $0.action == .goToSeason }
+        Group {
+            if style == .landscape {
+                landscapeHero(
+                    entries: entries,
+                    extras: extras,
+                    parentNavigationEntry: parentNavigationEntry
+                )
+            } else {
+                compactHero(
+                    entries: entries,
+                    extras: extras,
+                    parentNavigationEntry: parentNavigationEntry
+                )
+            }
+        }
+        .multilineTextAlignment(style == .compactPortrait ? .center : .leading)
+        .contextMenu {
+            detailContextMenu
+        }
+        .playbackSourceMenu(
+            state: sourceMenu, sources: sources, selectedSourceID: selectedSourceAccountID,
+            versions: versions, selectedVersionID: selectedVersionID,
+            loadVersions: loadVersions,
+            presentsVersionsInline: true,
+            onSelectSource: onSelectSource, onSelectVersion: onSelectVersion,
+            onPerformAction: performCompactPanelAction
+        )
+        .plozzSheet(isPresented: $isVersionPickerPresented) {
+            MediaVersionPicker(
+                versions: versions,
+                selectedVersionID: selectedVersion?.id,
+                loadVersions: loadVersions,
+                onSelect: onSelectVersion
+            )
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .watchlistIntentDidChange)
+        ) { _ in
+            favoriteStateRevision &+= 1
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .universalWatchlistDidChange)
+        ) { _ in
+            favoriteStateRevision &+= 1
+        }
+    }
+
+    /// Phone / narrow-width hero: the established single column, unchanged.
+    private func compactHero(
+        entries: [ActionEntry],
+        extras: [InlineExtra],
+        parentNavigationEntry: ActionEntry?
+    ) -> some View {
         VStack(
             alignment: style == .compactPortrait ? .center : .leading,
             spacing: 12
@@ -2048,27 +2124,11 @@ struct PlozziOSDetailHeroForeground: View {
             if presentsEpisodeStill {
                 episodeStill
             }
-            PlozziOSHeroMetadata(
-                presentation: presentation,
-                style: style,
-                mode: .detail,
-                displayedArtworkID: fallbackPresentation.itemID,
-                fallbackPresentation: fallbackPresentation,
-                technicalBadgesOverride: playableItem?.technicalBadges,
-                hidesRatings: appModel.settings.spoilers.settings
-                    .shouldHideRatings(for: item),
-                seriesBreadcrumb: presentsEpisodeStill ? item.parentTitle : nil,
-                onTapBreadcrumb: parentNavigationEntry.map { entry in
-                    { perform(entry) }
-                },
-                subjectTitle: presentsEpisodeStill ? item.title : nil,
-                    logoFallback: nil,
-                usesCompactDetailLayout: style == .compactPortrait,
-                content: style == .compactPortrait && !presentsEpisodeStill ? .information : .all,
-                detailPageSettings: appModel.settings.detailPage.settings,
-                textSize: appModel.settings.detailPage.settings.textSize
+            heroMetadata(
+                content: style == .compactPortrait && !presentsEpisodeStill
+                    ? .information : .all,
+                parentNavigationEntry: parentNavigationEntry
             )
-            .environment(\.metadataTextScale, appModel.settings.detailPage.settings.textSize.scale)
 
             // Progressive overflow: try every inline layout from "all buttons
             // inline" down to "everything in the … menu", collapsing ONE action
@@ -2122,34 +2182,158 @@ struct PlozziOSDetailHeroForeground: View {
                 .frame(width: 280, alignment: .trailing)
             }
         }
-        .multilineTextAlignment(style == .compactPortrait ? .center : .leading)
-        .contextMenu {
-            detailContextMenu
+    }
+
+    /// Landscape detail: wordmark, circular actions and Play on the left; rating,
+    /// facts and synopsis on the right. Falls back to the single column when the
+    /// available width cannot give both columns a usable minimum.
+    @ViewBuilder
+    private func landscapeHero(
+        entries: [ActionEntry],
+        extras: [InlineExtra],
+        parentNavigationEntry: ActionEntry?
+    ) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // Two short columns cannot hold accessibility text without clipping;
+            // use the established single-column hero instead.
+            compactHero(
+                entries: entries,
+                extras: extras,
+                parentNavigationEntry: parentNavigationEntry
+            )
+        } else {
+            ViewThatFits(in: .horizontal) {
+                landscapeTwoColumnHero(
+                    entries: entries,
+                    extras: extras,
+                    parentNavigationEntry: parentNavigationEntry
+                )
+                .frame(minWidth: PlozziOSPageLayout.detailHeroTwoColumnMinimumWidth)
+                compactHero(
+                    entries: entries,
+                    extras: extras,
+                    parentNavigationEntry: parentNavigationEntry
+                )
+            }
         }
-        .playbackSourceMenu(
-            state: sourceMenu, sources: sources, selectedSourceID: selectedSourceAccountID,
-            versions: versions, selectedVersionID: selectedVersionID,
-            loadVersions: loadVersions,
-            onSelectSource: onSelectSource, onSelectVersion: onSelectVersion,
-            onPerformAction: performCompactPanelAction
-        )
-        .plozzSheet(isPresented: $isVersionPickerPresented) {
-            MediaVersionPicker(
-                versions: versions,
-                selectedVersionID: selectedVersion?.id,
-                loadVersions: loadVersions,
-                onSelect: onSelectVersion
+    }
+
+    private func landscapeTwoColumnHero(
+        entries: [ActionEntry],
+        extras: [InlineExtra],
+        parentNavigationEntry: ActionEntry?
+    ) -> some View {
+        HStack(alignment: .bottom, spacing: 32) {
+            VStack(alignment: .leading, spacing: 16) {
+                if presentsEpisodeStill {
+                    episodeStill
+                }
+                heroMetadata(
+                    content: .identity,
+                    parentNavigationEntry: parentNavigationEntry
+                )
+                secondaryActionsRow(actions: entries, extras: extras)
+                playActionButton(resume: .full, stretched: true)
+            }
+            .frame(
+                width: PlozziOSPageLayout.detailHeroActionColumnWidth,
+                alignment: .leading
+            )
+
+            VStack(alignment: .leading, spacing: 12) {
+                heroMetadata(
+                    content: .information,
+                    ordersFactsBeforeDescription: true,
+                    parentNavigationEntry: parentNavigationEntry
+                )
+                if PlozzCustomization.showsDetailCredits || fallbackPresentation.isAnime {
+                    PlozziOSDetailCredits(
+                        focused: presentation,
+                        root: fallbackPresentation
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .frame(
+                minWidth: PlozziOSPageLayout.detailHeroInfoColumnMinimumWidth,
+                maxWidth: PlozziOSPageLayout.detailHeroInfoColumnMaxWidth,
+                alignment: .leading
             )
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .watchlistIntentDidChange)
-        ) { _ in
-            favoriteStateRevision &+= 1
+        .frame(
+            maxWidth: PlozziOSPageLayout.detailHeroForegroundMaxWidth,
+            alignment: .leading
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func heroMetadata(
+        content: PlozziOSHeroMetadata.Content,
+        ordersFactsBeforeDescription: Bool = false,
+        parentNavigationEntry: ActionEntry?
+    ) -> some View {
+        PlozziOSHeroMetadata(
+            presentation: presentation,
+            style: style,
+            mode: .detail,
+            displayedArtworkID: fallbackPresentation.itemID,
+            fallbackPresentation: fallbackPresentation,
+            technicalBadgesOverride: playableItem?.technicalBadges,
+            hidesRatings: appModel.settings.spoilers.settings
+                .shouldHideRatings(for: item),
+            seriesBreadcrumb: presentsEpisodeStill ? item.parentTitle : nil,
+            onTapBreadcrumb: parentNavigationEntry.map { entry in
+                { perform(entry) }
+            },
+            subjectTitle: presentsEpisodeStill ? item.title : nil,
+            logoFallback: nil,
+            usesCompactDetailLayout: style == .compactPortrait,
+            content: content,
+            ordersFactsBeforeDescription: ordersFactsBeforeDescription,
+            detailPageSettings: appModel.settings.detailPage.settings,
+            textSize: appModel.settings.detailPage.settings.textSize
+        )
+        .environment(\.metadataTextScale, appModel.settings.detailPage.settings.textSize.scale)
+    }
+
+    /// Circular secondary actions only — the two-column layout owns Play below
+    /// them, so this row folds actions into the version/more panel instead of
+    /// repeating the primary control.
+    private func secondaryActionsRow(
+        actions: [ActionEntry],
+        extras: [InlineExtra]
+    ) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(0...extras.count, id: \.self) { collapseCount in
+                secondaryActionRow(actions: actions, collapsing: collapseCount)
+            }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .universalWatchlistDidChange)
-        ) { _ in
-            favoriteStateRevision &+= 1
+    }
+
+    private func secondaryActionRow(
+        actions: [ActionEntry],
+        collapsing collapseCount: Int
+    ) -> some View {
+        let extras = orderedInlineExtras(from: actions)
+        let doomed = extras
+            .enumerated()
+            .sorted {
+                let left = foldRank($0.element), right = foldRank($1.element)
+                return left == right ? $0.offset < $1.offset : left < right
+            }
+            .prefix(max(0, collapseCount))
+        let doomedOffsets = Set(doomed.map(\.offset))
+        let inline = extras.enumerated()
+            .filter { !doomedOffsets.contains($0.offset) }
+            .map(\.element)
+        let collapsed = doomed.map(\.element)
+        let menu = menuActions(collapsing: collapsed, from: actions)
+        let fileBrowserAction = actions.first { $0.action == .browseFiles }
+        return HeroActionRow(alignment: .leading) {
+            ForEach(inline) { inlineExtraButton($0) }
+            if hasSourceVersionOptions || !menu.isEmpty || fileBrowserAction != nil {
+                sourceVersionMenuButton(actions: menu, fileBrowserAction: fileBrowserAction)
+            }
         }
     }
 
@@ -2275,7 +2459,8 @@ struct PlozziOSDetailHeroForeground: View {
 @ViewBuilder
     private func playActionButton(
         resume: PlayResumeButtonLabel.ResumeTrailingStyle = .full,
-        wrapsText: Bool = false
+        wrapsText: Bool = false,
+        stretched: Bool = false
     ) -> some View {
         if let onRetryPlaybackInventory {
             Button(action: onRetryPlaybackInventory) {
@@ -2287,7 +2472,8 @@ struct PlozziOSDetailHeroForeground: View {
             }
             .buttonStyle(PlozziOSHeroActionButtonStyle(
                 kind: .primary,
-                minimumWidth: style == .compactPortrait && !wrapsText ? 180 : nil
+                minimumWidth: style == .compactPortrait && !wrapsText ? 180 : nil,
+                stretched: stretched
             ))
             .disabled(isRetryingPlaybackInventory)
         } else if playableItem != nil || showsPlayPlaceholder {
@@ -2319,7 +2505,7 @@ struct PlozziOSDetailHeroForeground: View {
                 }
                 detailContextMenu
             }
-            .buttonStyle(PlozziOSHeroActionButtonStyle(kind: .primary))
+            .buttonStyle(PlozziOSHeroActionButtonStyle(kind: .primary, stretched: stretched))
             .disabled(playableItem == nil)
             .resumePromptAnchor()
         }
@@ -2360,7 +2546,7 @@ struct PlozziOSDetailHeroForeground: View {
                 )]
             } ?? [])
         ) {
-            Image(systemName: "ellipsis")
+            Image(systemName: hasSourceVersionOptions ? "film.stack" : "ellipsis")
                 .font(.headline.weight(.bold))
         }
         .buttonStyle(
@@ -2369,7 +2555,7 @@ struct PlozziOSDetailHeroForeground: View {
                 circular: true
             )
         )
-        .accessibilityLabel("More actions")
+        .accessibilityLabel(hasSourceVersionOptions ? Text("Versions") : Text("More actions"))
     }
 
     private func compactPanelActions(from actions: [ActionEntry]) -> [PlaybackSourceMenuAction] {
@@ -2487,6 +2673,9 @@ struct PlozziOSHeroActionButtonStyle: PrimitiveButtonStyle {
     let kind: TouchHeroActionButtonStyle.Kind
     var circular = false
     var minimumWidth: CGFloat?
+    /// Fill the available width. Used by the landscape detail's Play button,
+    /// which owns the full action column under the circular buttons.
+    var stretched = false
     @Environment(\.themePalette) private var palette
     @Environment(\.plozzReducePanelGlass) private var reducePanelGlass
     @Environment(\.plozzReduceTransparency) private var reduceTransparency
@@ -2502,9 +2691,13 @@ struct PlozziOSHeroActionButtonStyle: PrimitiveButtonStyle {
             } else {
                 nativeButton(configuration)
                     .buttonBorderShape(.roundedRectangle(radius: 24))
-                    .buttonSizing(minimumWidth == nil ? .fitted : .flexible)
-                    .frame(minWidth: minimumWidth, minHeight: 48)
-                    .fixedSize(horizontal: minimumWidth != nil, vertical: true)
+                    .buttonSizing(stretched || minimumWidth != nil ? .flexible : .fitted)
+                    .frame(
+                        minWidth: minimumWidth,
+                        maxWidth: stretched ? .infinity : nil,
+                        minHeight: 48
+                    )
+                    .fixedSize(horizontal: !stretched && minimumWidth != nil, vertical: true)
             }
         } else {
             Button(role: configuration.role, action: configuration.trigger) {
@@ -2512,7 +2705,8 @@ struct PlozziOSHeroActionButtonStyle: PrimitiveButtonStyle {
                     .tint(kind == .primary ? palette.backgroundBase : palette.primaryText)
             }
             .buttonStyle(TouchHeroActionButtonStyle(
-                kind: kind, circular: circular, minimumWidth: minimumWidth
+                kind: kind, circular: circular, minimumWidth: minimumWidth,
+                stretched: stretched
             ))
         }
     }
@@ -2528,6 +2722,7 @@ struct PlozziOSHeroActionButtonStyle: PrimitiveButtonStyle {
                 .foregroundStyle(kind == .primary ? palette.backgroundBase : palette.primaryText)
                 // Keep the native icon slot stable even for short glyphs such as ellipsis.
                 .frame(width: circular ? 18 : nil, height: circular ? 18 : nil)
+                .frame(maxWidth: stretched ? .infinity : nil, alignment: .center)
         }
         .controlSize(.large)
 
@@ -2594,6 +2789,10 @@ struct PlozziOSHeroMetadata: View {
     /// Compact detail uses a two-line expandable synopsis and a two-genre preview.
     var usesCompactDetailLayout = false
     var content: Content = .all
+    /// Landscape detail's information column puts the technical facts between
+    /// the rating line and the synopsis, matching the reference layout; Home and
+    /// compact detail keep their existing order.
+    var ordersFactsBeforeDescription = false
     var detailPageSettings: DetailPageSettings = .default
     var textSize: HeroTextSize = .default
 
@@ -2677,7 +2876,14 @@ struct PlozziOSHeroMetadata: View {
 
             if content != .identity {
                 if effectiveRatingBadge != nil || !contextParts.isEmpty || !effectiveDetailTags.isEmpty {
-                    HStack(spacing: 10 * textScale) {
+                    let contextLayout = ordersFactsBeforeDescription
+                        ? AnyLayout(WrappingHStackLayout(
+                            alignment: .leading,
+                            spacing: 10 * textScale,
+                            lineSpacing: 6 * textScale
+                        ))
+                        : AnyLayout(HStackLayout(spacing: 10 * textScale))
+                    contextLayout {
                         if let badge = effectiveRatingBadge {
                             MediaBadgeChip(badge: badge)
                         }
@@ -2709,6 +2915,10 @@ struct PlozziOSHeroMetadata: View {
                     .foregroundStyle(palette.primaryText.opacity(0.92))
                 }
 
+                if ordersFactsBeforeDescription, mode == .detail, !usesCompactDetailLayout {
+                    adaptiveDetailMetadataRow
+                }
+
                 if let descriptionText {
                     if usesCompactDetailLayout {
                         ExpandableOverviewText(
@@ -2729,13 +2939,17 @@ struct PlozziOSHeroMetadata: View {
                         )
                         .font(metadataFont)
                         .plozzForeground(.secondary)
-                        .lineLimit(textSize.descriptionLineLimit(base: mode == .home ? 2 : 3))
+                        .lineLimit(textSize.descriptionLineLimit(
+                            base: mode == .home ? 2 : (ordersFactsBeforeDescription ? 4 : 3)
+                        ))
                         .frame(
-                            maxWidth: mode == .home
-                                ? PlozziOSPageLayout.homeTextMaxWidth(
-                                    for: style, logoSize: logoSize, isRunningOnMac: isRunningOnMac
-                                )
-                                : PlozziOSPageLayout.heroTextMaxWidth(for: style),
+                            maxWidth: ordersFactsBeforeDescription
+                                ? .infinity
+                                : (mode == .home
+                                    ? PlozziOSPageLayout.homeTextMaxWidth(
+                                        for: style, logoSize: logoSize, isRunningOnMac: isRunningOnMac
+                                    )
+                                    : PlozziOSPageLayout.heroTextMaxWidth(for: style)),
                             alignment: style == .compactPortrait
                                 ? .center
                                 : .leading
@@ -2767,18 +2981,13 @@ struct PlozziOSHeroMetadata: View {
                         .padding(.vertical, 8)
                     }
                 } else if mode == .detail,
+                    (!ordersFactsBeforeDescription || usesCompactDetailLayout),
                     !factComponents.isEmpty
                         || !effectiveRatings.isEmpty
                         || effectiveFamilyGuidanceAge != nil
                         || !effectiveTechnicalBadges.isEmpty
                 {
-                    AdaptiveMediaMetadataRow(
-                        facts: factComponents,
-                        ratings: effectiveRatings,
-                        badges: effectiveTechnicalBadges,
-                        familyGuidanceAge: effectiveFamilyGuidanceAge,
-                        centered: style == .compactPortrait
-                    )
+                    adaptiveDetailMetadataRow
                 }
             }
         }
@@ -2787,6 +2996,16 @@ struct PlozziOSHeroMetadata: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if width > 0 { availableWidth = width }
         }
+    }
+
+    private var adaptiveDetailMetadataRow: some View {
+        AdaptiveMediaMetadataRow(
+            facts: factComponents,
+            ratings: effectiveRatings,
+            badges: effectiveTechnicalBadges,
+            familyGuidanceAge: effectiveFamilyGuidanceAge,
+            centered: style == .compactPortrait
+        )
     }
 
     private var rootPresentation: HeroPresentation {

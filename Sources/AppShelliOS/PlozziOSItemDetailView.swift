@@ -142,6 +142,7 @@ struct PlozziOSItemDetailView: View {
                     appModel: appModel,
                     provider: provider,
                     viewModel: model,
+                    seedKind: item.kind,
                     playlistOrigin: playlistOrigin,
                     originLibraryID: item.libraryID,
                     initialSeasonID: contextItem.kind == .season
@@ -227,6 +228,7 @@ private struct PlozziOSCanonicalItemDetailView: View {
     @State private var isHeroScrollActive = false
     private let initialSeasonID: String?
     private let initialEpisode: MediaItem?
+    private let seedKind: MediaItemKind
     private let playlistOrigin: VideoPlaylistPlaybackOrigin?
     /// The seed page's library id. A refreshed detail item can lose this even
     /// though the page was opened from a specific library; studio/tag browsing
@@ -243,6 +245,7 @@ private struct PlozziOSCanonicalItemDetailView: View {
         appModel: PlozziOSAppModel,
         provider: any MediaProvider,
         viewModel: ItemDetailViewModel,
+        seedKind: MediaItemKind,
         playlistOrigin: VideoPlaylistPlaybackOrigin? = nil,
         originLibraryID: String? = nil,
         initialSeasonID: String? = nil,
@@ -252,6 +255,7 @@ private struct PlozziOSCanonicalItemDetailView: View {
     ) {
         self.initialSeasonID = initialSeasonID
         self.initialEpisode = initialEpisode
+        self.seedKind = seedKind
         self.playlistOrigin = playlistOrigin
         self.originLibraryID = originLibraryID
         self.originProvider = provider
@@ -300,6 +304,7 @@ private struct PlozziOSCanonicalItemDetailView: View {
             case .idle, .loading:
                 PlozziOSDetailLoadingSkeleton(
                     style: horizontalSizeClass == .compact ? .compactPortrait : .landscape,
+                    kind: seedKind,
                     dynamicTypeSize: dynamicTypeSize,
                     pageInset: PlozziOSPageLayout.horizontalInset(
                         for: horizontalSizeClass, usesDesktopSizing: metrics.usesDesktopSizing
@@ -331,6 +336,9 @@ private struct PlozziOSCanonicalItemDetailView: View {
         })
         .artworkGradientBackground(scope: ObjectIdentifier(viewModel), isVisible: isPageVisible)
         .background(palette.backgroundBase.ignoresSafeArea())
+        // Detail is pushed outside Home's hero container tracker, so publish the
+        // window height here too; the shorter detail stage is sized from it.
+        .plozziOSTracksHeroContainerHeight()
         .onAppear {
             isPageVisible = true
             viewModel.resumeEnrichmentIfNeeded()
@@ -447,9 +455,9 @@ private struct PlozziOSCanonicalItemDetailView: View {
         let rootPresentation = HeroPresentation(item: detail.item, artworkStyle: heroStyle, surface: .detail)
         return ScrollView {
             // Only the hero and the first sections exist on the push frame. The
-            // information grid, cast, extras and related rows are offscreen work;
-            // building them synchronously during the transition is what made the
-            // page feel locked while it "loaded everything".
+            // cast and related rows are offscreen work; building them
+            // synchronously during the transition is what made the page feel
+            // locked while it "loaded everything".
             // Each section is type-erased deliberately. Built concretely, the
             // LazyVStack's content closure carries the whole section tuple in one
             // stack frame; on device that frame and the surrounding SwiftUI update
@@ -527,15 +535,6 @@ private struct PlozziOSCanonicalItemDetailView: View {
                         onPlay: play
                     ))
                 }
-
-                AnyView(PlozziOSExtrasSection(
-                    state: viewModel.extrasState,
-                    inset: pageInset,
-                    onSelect: { play($0.playbackItem) },
-                    onRetry: {
-                        Task { await viewModel.retryExtras() }
-                    }
-                ))
 
                 if PlozzCustomization.isCustomBuild {
                     AnyView(
@@ -3601,11 +3600,20 @@ struct PlozziOSCastSection: View {
         let pageInset = PlozziOSPageLayout.horizontalInset(
             for: horizontalSizeClass, usesDesktopSizing: metrics.usesDesktopSizing
         )
-        let tileDiameter = metrics.usesDesktopSizing ? metrics.castTileDiameter : metrics.posterWidth
-        let spacing = metrics.usesDesktopSizing
-            ? PlozziOSMediaRailLayout.visibleGap(metrics: metrics)
-            : metrics.cardSlotWidth(for: .poster, cardStyle: cardStyle) - metrics.posterWidth
-                + PlozziOSMediaRailLayout.stackSpacing(metrics: metrics, cardStyle: cardStyle)
+        let baseTileDiameter = metrics.usesDesktopSizing
+            ? metrics.castTileDiameter : metrics.posterWidth
+        // The reference cast rail reads as a supporting row, not a second poster
+        // wall: each portrait is roughly two-thirds of a poster wide. Compact
+        // widths keep the established size so the names stay readable.
+        let tileDiameter = horizontalSizeClass == .regular
+            ? min(baseTileDiameter * 0.62, 112)
+            : baseTileDiameter
+        let spacing = horizontalSizeClass == .regular
+            ? 14
+            : (metrics.usesDesktopSizing
+                ? PlozziOSMediaRailLayout.visibleGap(metrics: metrics)
+                : metrics.cardSlotWidth(for: .poster, cardStyle: cardStyle) - metrics.posterWidth
+                    + PlozziOSMediaRailLayout.stackSpacing(metrics: metrics, cardStyle: cardStyle))
         return PlozziOSMediaSection(
             title: credits.contains { !$0.crewRoles.isEmpty } ? Text("Cast & Crew") : Text("Cast"),
             horizontalInset: pageInset
@@ -3626,15 +3634,23 @@ struct PlozziOSCastSection: View {
                                     .resizable()
                                     .scaledToFill()
                             } placeholder: {
-                                Circle()
-                                    .fill(palette.fill)
-                                    .overlay {
-                                        Image(systemName: "person.fill")
-                                            .plozzForeground(.secondary)
-                                    }
+                                RoundedRectangle(
+                                    cornerRadius: PlozzTheme.Metrics.mediumMediaCornerRadius,
+                                    style: .continuous
+                                )
+                                .fill(palette.fill)
+                                .overlay {
+                                    Image(systemName: "person.fill")
+                                        .plozzForeground(.secondary)
+                                }
                             }
                             .frame(width: tileDiameter, height: tileDiameter)
-                            .clipShape(Circle())
+                            .clipShape(
+                                RoundedRectangle(
+                                    cornerRadius: PlozzTheme.Metrics.mediumMediaCornerRadius,
+                                    style: .continuous
+                                )
+                            )
                             .frame(width: tileDiameter, alignment: .top)
 
                             Text(person.name)
@@ -3642,7 +3658,7 @@ struct PlozziOSCastSection: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(
                                     maxWidth: .infinity,
-                                    alignment: .top
+                                    alignment: .leading
                                 )
                             if let role = credit.caption(locale: locale) {
                                 Text(role)
@@ -3654,12 +3670,12 @@ struct PlozziOSCastSection: View {
                                     )
                                     .frame(
                                         maxWidth: .infinity,
-                                        alignment: .top
+                                        alignment: .leading
                                     )
                             }
                         }
                         .frame(width: tileDiameter, alignment: .top)
-                        .multilineTextAlignment(.center)
+                        .multilineTextAlignment(.leading)
                         }
                         // Plain, so the tile keeps its own colours: a bordered
                         // style would tint the name and role blue.
@@ -3701,8 +3717,10 @@ private struct PlozziOSDetailLoadingSkeleton: View {
     @Environment(\.plozzMetrics) private var metrics
     @Environment(\.plozzCardStyle) private var cardStyle
     @Environment(\.themePalette) private var palette
+    @Environment(\.plozziOSHeroContainerHeight) private var heroContainerHeight
 
     let style: HeroArtworkStyle
+    let kind: MediaItemKind
     let dynamicTypeSize: DynamicTypeSize
     let pageInset: CGFloat
 
@@ -3710,7 +3728,8 @@ private struct PlozziOSDetailLoadingSkeleton: View {
         let heroHeight = PlozziOSHeroMetrics.height(
             style: style,
             surfaceRole: .detail,
-            dynamicTypeSize: dynamicTypeSize
+            dynamicTypeSize: dynamicTypeSize,
+            containerHeight: heroContainerHeight
         )
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -3725,24 +3744,11 @@ private struct PlozziOSDetailLoadingSkeleton: View {
                 .padding(.horizontal, pageInset)
                 .padding(.top, 28)
 
-                ScrollView(.horizontal) {
-                    HStack(
-                        alignment: .top,
-                        spacing: PlozziOSMediaRailLayout.stackSpacing(
-                            metrics: metrics, cardStyle: cardStyle
-                        )
-                    ) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            SkeletonCardView(style: .landscape)
-                                .frame(width: metrics.landscapeCardSlotWidth)
-                        }
-                    }
+                if kind == .series {
+                    episodeRailSkeleton
+                } else {
+                    castRailSkeleton
                 }
-                .contentMargins(.horizontal, pageInset, for: .scrollContent)
-                .scrollDisabled(true)
-                .scrollIndicators(.hidden)
-                .padding(.top, 12)
-                .padding(.bottom, 32)
             }
         }
         .scrollIndicators(.hidden)
@@ -3752,35 +3758,155 @@ private struct PlozziOSDetailLoadingSkeleton: View {
         .accessibilityLabel(Text("Loading details"))
     }
 
+    private var episodeRailSkeleton: some View {
+        ScrollView(.horizontal) {
+            HStack(
+                alignment: .top,
+                spacing: PlozziOSMediaRailLayout.stackSpacing(
+                    metrics: metrics, cardStyle: cardStyle
+                )
+            ) {
+                ForEach(0..<3, id: \.self) { _ in
+                    SkeletonCardView(style: .landscape)
+                        .frame(width: metrics.landscapeCardSlotWidth)
+                }
+            }
+        }
+        .contentMargins(.horizontal, pageInset, for: .scrollContent)
+        .scrollDisabled(true)
+        .scrollIndicators(.hidden)
+        .padding(.top, 12)
+        .padding(.bottom, 32)
+    }
+
+    private var castRailSkeleton: some View {
+        let baseTile = metrics.usesDesktopSizing ? metrics.castTileDiameter : metrics.posterWidth
+        let tile = style == .landscape ? min(baseTile * 0.62, 112) : baseTile
+        return ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: style == .landscape ? 14 : 20) {
+                ForEach(0..<6, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 8) {
+                        RoundedRectangle(
+                            cornerRadius: PlozzTheme.Metrics.mediumMediaCornerRadius,
+                            style: .continuous
+                        )
+                        .fill(palette.fill)
+                        .frame(width: tile, height: tile)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(palette.fill)
+                            .frame(width: tile * 0.72, height: 12)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(palette.fill.opacity(0.7))
+                            .frame(width: tile * 0.5, height: 10)
+                    }
+                    .frame(width: tile, alignment: .leading)
+                }
+            }
+        }
+        .contentMargins(.horizontal, pageInset, for: .scrollContent)
+        .scrollDisabled(true)
+        .scrollIndicators(.hidden)
+        .padding(.top, 12)
+        .padding(.bottom, 32)
+    }
+
     private func hero(height: CGFloat) -> some View {
         ZStack(alignment: .bottomLeading) {
             Rectangle()
                 .fill(palette.fillSubtle)
-            VStack(alignment: .leading, spacing: 14) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(palette.fill)
-                    .frame(width: 230, height: 48)
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(palette.fill)
-                    .frame(width: 170, height: 18)
-                HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(palette.fill)
-                        .frame(width: 160, height: 50)
-                    RoundedRectangle(cornerRadius: 25, style: .continuous)
-                        .fill(palette.fill)
-                        .frame(width: 50, height: 50)
-                    RoundedRectangle(cornerRadius: 25, style: .continuous)
-                        .fill(palette.fill)
-                        .frame(width: 50, height: 50)
+
+            if style == .landscape {
+                ViewThatFits(in: .horizontal) {
+                    landscapeHeroSkeleton
+                        .frame(minWidth: PlozziOSPageLayout.detailHeroTwoColumnMinimumWidth)
+                    compactHeroSkeleton
                 }
+            } else {
+                compactHeroSkeleton
             }
-            .padding(.horizontal, pageInset)
-            .padding(.bottom, 36)
         }
         .frame(height: height)
         .clipped()
         .shimmering()
+    }
+
+    private var landscapeHeroSkeleton: some View {
+        HStack(alignment: .bottom, spacing: 32) {
+            VStack(alignment: .leading, spacing: 16) {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(width: 230, height: 52)
+                HStack(spacing: 12) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Circle()
+                            .fill(palette.fill)
+                            .frame(width: 48, height: 48)
+                    }
+                }
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+            }
+            .frame(width: PlozziOSPageLayout.detailHeroActionColumnWidth, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 10) {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(width: 190, height: 16)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(width: 250, height: 14)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 12)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 12)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(width: 240, height: 12)
+            }
+            .frame(
+                minWidth: PlozziOSPageLayout.detailHeroInfoColumnMinimumWidth,
+                maxWidth: PlozziOSPageLayout.detailHeroInfoColumnMaxWidth,
+                alignment: .leading
+            )
+        }
+        .frame(
+            maxWidth: PlozziOSPageLayout.detailHeroForegroundMaxWidth,
+            alignment: .leading
+        )
+        .padding(.horizontal, pageInset)
+        .padding(.bottom, 36)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var compactHeroSkeleton: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(palette.fill)
+                .frame(width: 230, height: 48)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(palette.fill)
+                .frame(width: 170, height: 18)
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(width: 160, height: 50)
+                RoundedRectangle(cornerRadius: 25, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(width: 50, height: 50)
+                RoundedRectangle(cornerRadius: 25, style: .continuous)
+                    .fill(palette.fill)
+                    .frame(width: 50, height: 50)
+            }
+        }
+        .padding(.horizontal, pageInset)
+        .padding(.bottom, 36)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -143,6 +143,61 @@ final class HomeHeroVisibilityPresentationTests: XCTestCase {
         }
     }
 
+    func testLandscapeDetailHeroPutsMetadataBesideTheActionColumn() async throws {
+        let app = PlozziOSAppModel()
+        let original = app.profiles.activeProfileID
+        let profile = app.profiles.add(name: "Landscape detail fixture", isAwaitingSetup: false)
+        app.selectProfile(profile.id)
+        defer {
+            app.selectProfile(original)
+            app.profiles.remove(profile.id)
+        }
+        let item = MediaItem(
+            id: "landscape-detail", title: "SIGNAL", kind: .movie,
+            overview: "Across the stars.", productionYear: 2024, officialRating: "PG",
+            genres: ["Documentary"], runtime: 7_200,
+            allowsTitleBasedMetadataMatching: false
+        )
+        let presentation = HeroPresentation(item: item, artworkStyle: .landscape, surface: .detail)
+        let foreground = PlozziOSDetailHeroForeground(
+            item: item, rootItem: item, playableItem: item,
+            sources: [], selectedSourceAccountID: nil, versions: [], selectedVersionID: nil,
+            onSelectSource: { _ in }, onSelectVersion: { _ in },
+            presentation: presentation, fallbackPresentation: presentation,
+            style: .landscape, actionHandler: SizingActions(), onPlay: { _, _ in }
+        )
+        .padding(.horizontal, 36)
+        .padding(.bottom, 42)
+        .frame(width: 1024, height: 520, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .background(Color.black)
+        .environment(app)
+        try await withWindow(foreground, sizeClass: .regular) { window in
+            try await self.settle(window)
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "landscape-detail-two-column-hero"
+            attachment.lifetime = .keepAlways
+            self.add(attachment)
+            let frames = try HeroTextInk.frames(
+                in: image,
+                terms: ["SIGNAL", "Across the stars", "Documentary"],
+                darkTerms: ["Play"]
+            )
+            let title = try XCTUnwrap(frames["SIGNAL"])
+            let synopsis = try XCTUnwrap(frames["Across the stars"])
+            let genre = try XCTUnwrap(frames["Documentary"])
+            XCTAssertGreaterThan(synopsis.minX, title.maxX + 20,
+                                 "Synopsis must sit in the information column, not under the logo.")
+            XCTAssertGreaterThan(genre.minX, title.maxX + 20,
+                                 "Rating/genre line must start the information column.")
+            XCTAssertGreaterThan(synopsis.minY, genre.maxY,
+                                 "Facts sit above the synopsis in the information column.")
+        }
+    }
+
     func testSeriesDetailsKeepSeriesMetadataAcrossEntryRoutesAndSizeClasses() async throws {
         let app = PlozziOSAppModel()
         let original = app.profiles.activeProfileID

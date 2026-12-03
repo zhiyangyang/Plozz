@@ -29,19 +29,29 @@ struct PlozziOSStudioSection: View {
                             Button {
                                 onSelect(term)
                             } label: {
-                                Text(term.name)
-                                    .font(.subheadline)
-                                    .foregroundStyle(palette.primaryText)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 10)
-                                    .background(
-                                        palette.fill.opacity(0.55),
-                                        in: Capsule()
-                                    )
-                                    .contentShape(Capsule())
+                                HStack(spacing: 8) {
+                                    Image(systemName: "building.2")
+                                        .font(.caption.weight(.semibold))
+                                        .accessibilityHidden(true)
+                                    Text(term.name)
+                                        .font(.subheadline)
+                                        .lineLimit(1)
+                                    Image(systemName: "chevron.forward")
+                                        .font(.caption2.weight(.semibold))
+                                        .opacity(0.55)
+                                        .accessibilityHidden(true)
+                                }
+                                .foregroundStyle(palette.primaryText)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(
+                                    palette.fill.opacity(0.55),
+                                    in: Capsule()
+                                )
+                                .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(Text(term.name))
                         }
                     }
                 }

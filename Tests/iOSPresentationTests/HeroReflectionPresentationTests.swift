@@ -228,15 +228,22 @@ final class HeroReflectionPresentationTests: XCTestCase {
                 containerHeight: height, isRunningOnMac: true
             ), 680)
         }
+        XCTAssertEqual(PlozziOSHeroMetrics.height(
+            style: .landscape, surfaceRole: .detail, dynamicTypeSize: .large,
+            containerHeight: nil, isRunningOnMac: false
+        ), 520)
         for height in [CGFloat(600), 900, 1_440] {
             XCTAssertEqual(PlozziOSHeroMetrics.height(
                 style: .landscape, surfaceRole: .home, dynamicTypeSize: .large,
                 containerHeight: height, isRunningOnMac: false
             ), 680)
-            XCTAssertEqual(PlozziOSHeroMetrics.height(
-                style: .landscape, surfaceRole: .detail, dynamicTypeSize: .large,
-                containerHeight: height, isRunningOnMac: true
-            ), 784)
+            XCTAssertEqual(
+                PlozziOSHeroMetrics.height(
+                    style: .landscape, surfaceRole: .detail, dynamicTypeSize: .large,
+                    containerHeight: height, isRunningOnMac: true
+                ),
+                min(max(height * 0.60, 480), 620)
+            )
             XCTAssertEqual(
                 PlozziOSHeroMetrics.height(
                     style: .compactPortrait, surfaceRole: .home, dynamicTypeSize: .large,

@@ -72,6 +72,7 @@ public extension View {
         offlineSourceAccountIDs: Set<String> = [],
         versions: [MediaVersion], selectedVersionID: String?,
         loadVersions: MediaVersionInventoryLoader? = nil,
+        presentsVersionsInline: Bool = false,
         onSelectSource: @escaping (String) -> Void,
         onSelectVersion: @escaping (String) -> Void,
         onPerformAction: @escaping (String) -> Void = { _ in },
@@ -82,6 +83,7 @@ public extension View {
             offlineSourceAccountIDs: offlineSourceAccountIDs,
             versions: versions, selectedVersionID: selectedVersionID,
             loadVersions: loadVersions,
+            presentsVersionsInline: presentsVersionsInline,
             onSelectSource: onSelectSource, onSelectVersion: onSelectVersion,
             onPerformAction: onPerformAction, onDismiss: onDismiss, state: state
         ))
@@ -98,6 +100,7 @@ public struct PlaybackSourceMenuButton<Label: View>: View {
     private let versions: [MediaVersion]
     private let selectedVersionID: String?
     private let loadVersions: MediaVersionInventoryLoader?
+    private let presentsVersionsInline: Bool
     private let actions: [PlaybackSourceMenuAction]
     private let onSelectSource: (String) -> Void
     private let onSelectVersion: (String) -> Void
@@ -114,6 +117,7 @@ public struct PlaybackSourceMenuButton<Label: View>: View {
         versions: [MediaVersion],
         selectedVersionID: String?,
         loadVersions: MediaVersionInventoryLoader? = nil,
+        presentsVersionsInline: Bool = false,
         actions: [PlaybackSourceMenuAction] = [],
         onSelectSource: @escaping (String) -> Void,
         onSelectVersion: @escaping (String) -> Void,
@@ -127,6 +131,7 @@ public struct PlaybackSourceMenuButton<Label: View>: View {
         self.versions = versions
         self.selectedVersionID = selectedVersionID
         self.loadVersions = loadVersions
+        self.presentsVersionsInline = presentsVersionsInline
         self.actions = actions
         self.onSelectSource = onSelectSource
         self.onSelectVersion = onSelectVersion
@@ -142,6 +147,7 @@ public struct PlaybackSourceMenuButton<Label: View>: View {
                 offlineSourceAccountIDs: offlineSourceAccountIDs,
                 versions: versions, selectedVersionID: selectedVersionID,
                 loadVersions: loadVersions,
+                presentsVersionsInline: presentsVersionsInline,
                 onSelectSource: onSelectSource, onSelectVersion: onSelectVersion,
                 onPerformAction: onPerformAction, onDismiss: onDismiss
             )
@@ -155,6 +161,7 @@ private struct PlaybackSourceMenuPresentation: ViewModifier {
     let versions: [MediaVersion]
     let selectedVersionID: String?
     let loadVersions: MediaVersionInventoryLoader?
+    let presentsVersionsInline: Bool
     let onSelectSource: (String) -> Void
     let onSelectVersion: (String) -> Void
     let onPerformAction: (String) -> Void
@@ -270,6 +277,7 @@ private struct PlaybackSourceMenuPresentation: ViewModifier {
             versions: versions.sortedForPicker(),
             selectedVersionID: selectedVersionID,
             loadVersions: loadVersions,
+            presentsVersionsInline: presentsVersionsInline,
             actions: state.actions,
             onSelectSource: { id in
                 onSelectSource(id)
@@ -318,6 +326,7 @@ struct PlaybackSourceMenuPanel: View {
     let versions: [MediaVersion]
     let selectedVersionID: String?
     var loadVersions: MediaVersionInventoryLoader? = nil
+    var presentsVersionsInline = false
     let actions: [PlaybackSourceMenuAction]
     let onSelectSource: (String) -> Void
     let onSelectVersion: (String) -> Void
@@ -481,19 +490,23 @@ struct PlaybackSourceMenuPanel: View {
         }
         if hasVersion {
             if hasServer { rowSeparator }
-            drillInRow(
-                id: "root.versions",
-                title: versions.contains(where: \.isExternalSource) ? "Source" : "Version",
-                detail: PlaybackSourceMenuVersionSummary(
-                    version: selectedVersion,
-                    fallback: selectedVersion.map { versionTitleText($0.displayLabel) }
-                        ?? Text("Choose a version", comment: "Placeholder shown in Settings when no playback version is selected yet.")
-                ),
-                destination: .versions
-            ) {
-                Image(systemName: "film.stack")
-                    .frame(width: providerMarkSize)
-                    .settingsRowIcon()
+            if presentsVersionsInline {
+                inlineVersionRows
+            } else {
+                drillInRow(
+                    id: "root.versions",
+                    title: versions.contains(where: \.isExternalSource) ? "Source" : "Version",
+                    detail: PlaybackSourceMenuVersionSummary(
+                        version: selectedVersion,
+                        fallback: selectedVersion.map { versionTitleText($0.displayLabel) }
+                            ?? Text("Choose a version", comment: "Placeholder shown in Settings when no playback version is selected yet.")
+                    ),
+                    destination: .versions
+                ) {
+                    Image(systemName: "film.stack")
+                        .frame(width: providerMarkSize)
+                        .settingsRowIcon()
+                }
             }
         }
         if !actions.isEmpty, hasServer || hasVersion {
@@ -582,6 +595,22 @@ struct PlaybackSourceMenuPanel: View {
                     .font(.headline.weight(.bold))
             }
         }
+    }
+
+    /// Flat detail-page variant: versions are choices on the root page, so
+    /// opening the menu and picking a file are the only two taps. Server
+    /// switching and overflow actions stay on the same page.
+    private var inlineVersionRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(versions.contains(where: \.isExternalSource) ? "Sources" : "Versions")
+                .font(rowCategoryFont)
+                .textCase(.uppercase)
+                .tracking(0.8)
+                .settingsRowSecondary()
+                .padding(.horizontal, 4)
+            versionRows
+        }
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder

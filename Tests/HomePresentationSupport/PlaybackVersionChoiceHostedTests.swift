@@ -278,6 +278,58 @@ final class PlaybackVersionChoiceHostedTests: XCTestCase {
         XCTAssertEqual(probe.inventoryRequests, 1, "Returning to the menu root must not repeat discovery.")
     }
 
+    func testDetailVersionMenuListsChoicesOnItsRootPage() async throws {
+        try await waitUntil {
+            UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive }
+        }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let panel = PlaybackSourceMenuPanel(
+            page: .constant(.root),
+            sources: [
+                .init(accountID: "local", itemID: "movie"),
+                .init(accountID: "remote", itemID: "movie")
+            ],
+            selectedSourceID: "local",
+            versions: [
+                .init(id: "hd", fileName: "Example.1080p.mkv", height: 1080),
+                .init(id: "uhd", fileName: "Example.2160p.mkv", height: 2160)
+            ],
+            selectedVersionID: "hd",
+            presentsVersionsInline: true,
+            actions: [.init(id: "refresh", title: "Refresh", systemImage: "arrow.clockwise")],
+            onSelectSource: { _ in },
+            onSelectVersion: { _ in },
+            onPerformAction: { _ in }
+        )
+        window.rootViewController = UIHostingController(rootView:
+            panel
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black)
+                .environment(\.themePalette, .dark)
+                .environment(\.colorScheme, .dark)
+                .environment(\.locale, Locale(identifier: "en_US"))
+        )
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previous?.makeKeyAndVisible()
+        }
+        let text = try await visibleText(in: window, name: "detail-version-root")
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("1080"), text)
+        XCTAssertTrue(
+            text.localizedCaseInsensitiveContains("2160")
+                || text.localizedCaseInsensitiveContains("4K"),
+            text
+        )
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("server"), text)
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("refresh"), text)
+    }
+
     func testIntroductionHandsOffToNativeVersionChoicesWithoutStartingPlayback() async throws {
         let layouts: [(CGFloat, DynamicTypeSize)] = [(320, .large), (768, .large), (390, .accessibility2)]
         for (width, typeSize) in layouts {
