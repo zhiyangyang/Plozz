@@ -129,6 +129,10 @@ public final class NativeVideoEngine: VideoEngine {
     @ObservationIgnored private var fallbackMonitorTask: Task<Void, Never>?
     @ObservationIgnored private var lifecycleDiagnostics: NativePlaybackLifecycleDiagnostics?
     @ObservationIgnored private var startupResume: NativeStartupResume?
+    /// Direct callers (tests, integration harnesses) still get playback from
+    /// `load`. The player view model turns this off so it can configure tracks
+    /// and start exactly once after preparation.
+    var playsAutomaticallyOnLoad = true
     /// Detects an item that decodes audio but renders **no video frames** (e.g.
     /// HEVC AVPlayer can't display) so we can swap to the on-device engine.
     @ObservationIgnored private var missingVideoProbeTask: Task<Void, Never>?
@@ -428,8 +432,15 @@ public final class NativeVideoEngine: VideoEngine {
 
         installTimeObserver(on: player)
         status = .ready
-        isPaused = false
-        startPlayback(player)
+        if playsAutomaticallyOnLoad {
+            isPaused = false
+            startPlayback(player)
+        } else {
+            // The player view model configures audio/subtitle selections after
+            // this returns and then starts playback once from a fully prepared
+            // item, matching the startup sequence that starts smoothly.
+            isPaused = true
+        }
         if MediaChapter.normalized(request.chapters, duration: request.item.runtime).isEmpty {
             loadChapters(asset: item.asset, item: item, generation: generation)
         }
@@ -441,7 +452,13 @@ public final class NativeVideoEngine: VideoEngine {
            !request.subtitleTracks.contains(where: { $0.id == requested.id }) {
             requestedLegibleTrack = nil
         }
-        applyLegibleSelection(for: item)
+        if requestedLegibleTrack == nil, request.subtitleTracks.isEmpty {
+            // Nothing to select. Avoid loading a legible group and applying a
+            // nil selection after playback has started.
+            nativeSubtitleOutput?.select(enabled: false, option: nil)
+        } else {
+            applyLegibleSelection(for: item)
+        }
 
         // Apply the resolved audio-language preference (per-series memory /
         // prefer-original-language) the same off-critical-path way. AVPlayer has no
@@ -585,6 +602,17 @@ public final class NativeVideoEngine: VideoEngine {
         guard let player else { return }
         startPlayback(player)
         isPaused = false
+    }
+
+    /// Waits for the load-time legible/audio selection tasks so the owner can
+    /// start playback only after the item's track configuration has settled.
+    public func awaitPlaybackPreparation() async {
+        if let defaultSubtitleSelectionTask {
+            await defaultSubtitleSelectionTask.value
+        }
+        if let preferredAudioSelectionTask {
+            await preferredAudioSelectionTask.value
+        }
     }
 
     private func startPlayback(_ player: AVPlayer) {
@@ -1413,6 +1441,13 @@ public final class NativeVideoEngine: VideoEngine {
     public func selectSubtitleTrack(_ track: MediaTrack?) {
         requestedLegibleTrack = track
         guard let item = player?.currentItem else { return }
+        if track == nil, subtitleTracks.isEmpty {
+            // Nothing to clear; do not load a legible group just to select nil.
+            defaultSubtitleSelectionTask?.cancel()
+            defaultSubtitleSelectionTask = nil
+            nativeSubtitleOutput?.select(enabled: false, option: nil)
+            return
+        }
         applyLegibleSelection(for: item)
     }
 

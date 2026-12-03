@@ -134,6 +134,11 @@ public protocol VideoEngine: AnyObject {
     /// fallback, which re-resolves and reloads).
     func load(request: PlaybackRequest, startPosition: TimeInterval) async
 
+    /// Waits for asynchronous preparation started by `load` or load-time track
+    /// selection to settle before the owner starts playback. Engines without
+    /// deferred preparation return immediately.
+    func awaitPlaybackPreparation() async
+
     /// Resumes playback.
     func play()
 
@@ -430,6 +435,7 @@ public protocol VideoEngine: AnyObject {
 public extension VideoEngine {
     var canChangeDolbyVisionFELConversion: Bool { false }
     var canChangeVideoUpscaling: Bool { false }
+    func awaitPlaybackPreparation() async {}
     func setVideoUpscaling(_ selection: VideoUpscaling) async throws {
         throw AppError.unknown("This playback route cannot change upscaling.")
     }

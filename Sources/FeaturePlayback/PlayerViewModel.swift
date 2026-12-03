@@ -136,7 +136,13 @@ public final class PlayerViewModel {
             // the engine surface at full bounds until the ready host applies the
             // real aspect fit, and the engine may not be advancing playback yet.
             if !controls.videoLayout.isReady { return true }
-            if !controls.videoLayout.hasStartedPlaying, !engine.isPaused { return true }
+            // `isPreparingPlaybackStart` keeps the cover up through the
+            // intentional paused preparation window; a real user pause lowers
+            // it so the fitted first frame can show.
+            if !controls.videoLayout.hasStartedPlaying,
+               (isPreparingPlaybackStart && intendsPlayback) || !engine.isPaused {
+                return true
+            }
             return (pendingNextEpisode != nil || awaitingFirstFrame || isRecoveringAfterForeground)
                 && !engine.hasPresentedVideoFrame
         case .failed: return false
@@ -596,6 +602,10 @@ public final class PlayerViewModel {
     /// decisions key off this, not the (mirror-polluted) paused flags. Defaults
     /// true because load auto-plays.
     private var intendsPlayback = true
+
+    /// True while the player deliberately holds the engine paused to prepare
+    /// tracks before the single startup play. Distinct from a user pause.
+    private var isPreparingPlaybackStart = false
 
     private struct TemporarySpeedBoost {
         let engineToken: UUID
@@ -2202,6 +2212,16 @@ public final class PlayerViewModel {
             item: request.item, title: titles.primary, subtitle: titles.secondary,
             position: startPosition
         )
+        // Native playback prepares the item, track selections, and seek while
+        // paused. Keep direct callers (tests/integration harnesses) on the
+        // automatic path, but let the player own the single start below.
+        let nativeEngine = engine as? NativeVideoEngine
+        nativeEngine?.playsAutomaticallyOnLoad = false
+        isPreparingPlaybackStart = true
+        defer {
+            nativeEngine?.playsAutomaticallyOnLoad = true
+            isPreparingPlaybackStart = false
+        }
         await engine.load(request: request, startPosition: startPosition)
         guard !Task.isCancelled, dynamicRangeLoadGeneration == rangeLoadGeneration, !didStop else {
             return
@@ -2233,16 +2253,9 @@ public final class PlayerViewModel {
         } else {
             controls.playbackSpeed = 1.0
         }
-        // A background transition or user transport command can arrive while
-        // load() is suspended. Reconcile that current intent before publishing
-        // ready or reporting start so the engine and provider agree.
-        if intendsPlayback {
-            engine.play()
-        } else {
-            engine.pause()
-        }
-        controls.isPaused = !intendsPlayback
-        controls.intendsPause = !intendsPlayback
+        // Swiftfin's native path configures audio/subtitle selections before it
+        // ever calls play. Do the same: prepare tracks, publish ready so the
+        // stable video surface can mount, then start exactly once.
         configureTracksAfterLoad(for: request)
         readySpeedBoostLoadGeneration = rangeLoadGeneration
         phase = .ready
@@ -2254,6 +2267,18 @@ public final class PlayerViewModel {
         nextEpisodeCoordinator.beginAwaitingFirstFrame(resumeClock: startPosition)
         restoreStreamingTracks()
         subtitleController.applyImportedAudioIfPossible()
+        await engine.awaitPlaybackPreparation()
+        guard !didStop, dynamicRangeLoadGeneration == rangeLoadGeneration, !Task.isCancelled else { return }
+        // Let the ready host mount and lay out the video surface before playback
+        // starts; the pause branch still shows the fitted first frame.
+        await Task.yield()
+        if intendsPlayback {
+            engine.play()
+        } else {
+            engine.pause()
+        }
+        controls.isPaused = !intendsPlayback
+        controls.intendsPause = !intendsPlayback
         guard !didStop, dynamicRangeLoadGeneration == rangeLoadGeneration, !Task.isCancelled else { return }
         // Publish diagnostics after the engine load attempt returns, so the
         // diagnostics sampler doesn't churn SwiftUI layout during Plozzigen init.
