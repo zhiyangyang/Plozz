@@ -118,6 +118,13 @@ public final class PlayerViewModel {
     /// Driven by ``NextEpisodeCoordinator/beginAwaitingFirstFrame(resumeClock:)``.
     public var awaitingFirstFrame: Bool { nextEpisodeCoordinator.awaitingFirstFrame }
 
+    /// The player is intentionally paused for startup preparation, so the
+    /// loading cover stays opaque even though a fitted frame is already
+    /// available behind it.
+    var coversPlayerForStartup: Bool {
+        isPreparingPlaybackStart && intendsPlayback
+    }
+
     /// Whether the full-screen bring-up spinner should be shown: while resolving/
     /// loading, and while `.ready` but the first frame hasn't been presented yet.
     /// Off once frames advance (or on failure). Lets the view keep a single
@@ -544,8 +551,9 @@ public final class PlayerViewModel {
     /// ``engineHandoff``; read here through a thin forwarder.
     public var engineToken: UUID { engineHandoff.engineToken }
     /// Fences probe updates when the same engine instance is asked to load a new
-    /// request. Engine swaps are additionally fenced by `engineToken`.
-    private var dynamicRangeLoadGeneration: UInt = 0
+    /// request. Engine swaps are additionally fenced by `engineToken`. Internal
+    /// state only — no view should track it.
+    @ObservationIgnored private var dynamicRangeLoadGeneration: UInt = 0
     // A subtitle-triggered reload can leave phase/engine ready through the pre-commit yield.
     @ObservationIgnored private var readySpeedBoostLoadGeneration: UInt?
     /// Run-loop yield that lets SwiftUI paint the pre-probe veil before an engine
@@ -605,7 +613,12 @@ public final class PlayerViewModel {
 
     /// True while the player deliberately holds the engine paused to prepare
     /// tracks before the single startup play. Distinct from a user pause.
-    private var isPreparingPlaybackStart = false
+    @ObservationIgnored private var isPreparingPlaybackStart = false
+
+    /// The custom player host may be mounted once the real engine has a
+    /// prepared item. Mounting it earlier than this pointed it at the idle
+    /// engine and produced audio without a picture.
+    private(set) var isPlayerHostPresented = false
 
     private struct TemporarySpeedBoost {
         let engineToken: UUID
@@ -1361,6 +1374,7 @@ public final class PlayerViewModel {
         streamingQuality.failureReport = nil
         streamingQuality.preparation = .requesting
         phase = .loading
+        isPlayerHostPresented = false
         controls.videoLayout.isReady = false
         controls.videoLayout.hasStartedPlaying = false
         controls.infoCard.chapters = []
@@ -2249,18 +2263,15 @@ public final class PlayerViewModel {
             controls.playbackSpeed = 1.0
         }
         // Swiftfin's native path configures audio/subtitle selections before it
-        // ever calls play. Do the same: prepare tracks, publish ready so the
-        // stable video surface can mount, then start exactly once.
+        // ever calls play. Do the same, then start immediately; publishing the
+        // phase-ready UI happens after playback begins, so its construction
+        // cannot hold the first start back.
         configureTracksAfterLoad(for: request)
         readySpeedBoostLoadGeneration = rangeLoadGeneration
-        phase = .ready
-        streamingQuality.preparation = .waitingForVideo
-        // Hold the bring-up spinner until the engine actually presents its first
-        // frame, so `.loading` → `.ready` is one continuous indicator rather than
-        // a spinner that vanishes here (before the picture is up) and then a black
-        // gap / second in-player spinner while frames arrive.
-        nextEpisodeCoordinator.beginAwaitingFirstFrame(resumeClock: startPosition)
-        restoreStreamingTracks()
+        // Mount the player host now and let its construction overlap the
+        // remaining track preparation below. The opaque start cover hides it.
+        isPlayerHostPresented = true
+        await Task.yield()
         subtitleController.applyImportedAudioIfPossible()
         await engine.awaitPlaybackPreparation()
         guard !didStop, dynamicRangeLoadGeneration == rangeLoadGeneration, !Task.isCancelled else { return }
@@ -2269,8 +2280,17 @@ public final class PlayerViewModel {
         } else {
             engine.pause()
         }
+        isPreparingPlaybackStart = false
         controls.isPaused = !intendsPlayback
         controls.intendsPause = !intendsPlayback
+        phase = .ready
+        streamingQuality.preparation = .waitingForVideo
+        // Hold the bring-up spinner until the engine actually presents its first
+        // frame, so `.loading` → `.ready` is one continuous indicator rather than
+        // a spinner that vanishes here (before the picture is up) and then a black
+        // gap / second in-player spinner while frames arrive.
+        nextEpisodeCoordinator.beginAwaitingFirstFrame(resumeClock: startPosition)
+        restoreStreamingTracks()
         guard !didStop, dynamicRangeLoadGeneration == rangeLoadGeneration, !Task.isCancelled else { return }
         // Publish diagnostics after the engine load attempt returns, so the
         // diagnostics sampler doesn't churn SwiftUI layout during Plozzigen init.

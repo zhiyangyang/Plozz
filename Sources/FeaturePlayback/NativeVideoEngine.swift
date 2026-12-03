@@ -129,13 +129,8 @@ public final class NativeVideoEngine: VideoEngine {
     @ObservationIgnored private var fallbackMonitorTask: Task<Void, Never>?
     @ObservationIgnored private var lifecycleDiagnostics: NativePlaybackLifecycleDiagnostics?
     @ObservationIgnored private var startupResume: NativeStartupResume?
-    /// Detects an item that decodes audio but renders **no video frames** (e.g.
-    /// HEVC AVPlayer can't display) so we can swap to the on-device engine.
-    @ObservationIgnored private var missingVideoProbeTask: Task<Void, Never>?
-    @ObservationIgnored private var missingVideoProbe: (item: AVPlayerItem, output: AVPlayerItemVideoOutput)?
     /// Inspects the real container video format the moment it loads (concurrently
-    /// with playback start) so a known AVPlayer-hostile codec can swap instantly
-    /// instead of waiting out the no-frames probe.
+    /// with playback start) so a known AVPlayer-hostile codec can swap instantly.
     @ObservationIgnored private var formatInspectTask: Task<Void, Never>?
     @ObservationIgnored private var chapterMetadataTask: Task<Void, Never>?
     private var convertedVideoFormat: NativePlaybackFailure.VideoFormat?
@@ -408,9 +403,10 @@ public final class NativeVideoEngine: VideoEngine {
         // transparently re-resolve via a server transcode.
         monitorForTranscodeFallback(item: item)
 
-        // Watch for an item that plays audio but renders no video (e.g. an HEVC
-        // stream AVPlayer can't display) so we can swap to the on-device engine.
-        monitorForMissingVideo(item: item, request: request)
+        // Deliberately no AVPlayerItemVideoOutput here: attaching one during
+        // normal playback forces the decoder down a pixel-buffer path and shows
+        // up as startup/frame-pacing stutter. Hostile codecs are caught by
+        // inspectVideoFormat and the normal failure handoff instead.
 
         // Auto-notify when this item plays through to its natural end so the
         // owner can react.
@@ -418,7 +414,7 @@ public final class NativeVideoEngine: VideoEngine {
 
         // Inspect the *real* container video format as soon as it loads (in
         // parallel — adds no startup delay) so a known AVPlayer-hostile codec can
-        // swap to the on-device engine near-instantly, before the no-frames probe.
+        // swap to the on-device engine near-instantly.
         if !inspectsConvertedFormat { inspectVideoFormat(asset: asset, item: item, request: request) }
 
         installTimeObserver(on: player)
@@ -614,11 +610,9 @@ public final class NativeVideoEngine: VideoEngine {
             // Starting immediately with only the first couple of seconds loaded
             // made the first seconds stutter while the pipeline caught up.
             player.automaticallyWaitsToMinimizeStalling = true
-            if currentPlaybackRate == 1 {
-                player.play()
-            } else {
-                player.rate = Float(currentPlaybackRate)
-            }
+            // Match Swiftfin: setting the rate starts playback without the
+            // separate playImmediately path. Automatic buffering still applies.
+            player.rate = Float(currentPlaybackRate)
         }
     }
 
@@ -808,7 +802,7 @@ public final class NativeVideoEngine: VideoEngine {
     /// immediately. Runs concurrently with playback start so it adds **no startup
     /// delay**: the happy path keeps playing while this resolves (typically
     /// sub-second, before the first frame paints), and a hostile codec swaps
-    /// near-instantly rather than after the slower no-frames probe.
+    /// near-instantly.
     ///
     /// This asks the container itself rather than trusting server metadata.
     /// Managed conversions retain actual codec/transfer evidence for error advice;
@@ -864,7 +858,7 @@ public final class NativeVideoEngine: VideoEngine {
             }
 
             // Audio: a codec AVPlayer can't decode (Opus/Vorbis) plays video with
-            // no sound — the no-frames probe can't catch this, so check it here.
+            // no sound, so check the audio FourCC here as well.
             if let audioFourCC = await Self.firstCodecFourCC(of: asset, mediaType: .audio) {
                 guard let self, !Task.isCancelled else { return }
                 PlozzLog.playback.info("Direct-play audio codec FourCC: \(audioFourCC)")
@@ -914,96 +908,6 @@ public final class NativeVideoEngine: VideoEngine {
         return String(scalars).trimmingCharacters(in: .whitespaces)
     }
 
-
-    /// and decodes audio, but **no video frame ever decodes** (e.g. an HEVC stream
-    /// tagged `hev1`, or a profile VideoToolbox rejects). Because AVPlayer never
-    /// errors, the normal failure path never fires — so we attach a lightweight
-    /// `AVPlayerItemVideoOutput` and, if several seconds of playback advance with
-    /// zero decoded frames, hand off to the on-device hybrid engine (which decodes
-    /// these directly) via the standard engine-swap fallback.
-    ///
-    /// Scoped to **SDR** sources: HDR/Dolby Vision is the validated AVPlayer-only
-    /// path (and DoVi/HDR HEVC is always `hvc1`, so it never hits this), so it's
-    /// left completely untouched. The probe removes itself the moment a real frame
-    /// appears, so healthy playback pays almost nothing.
-    private func monitorForMissingVideo(item: AVPlayerItem, request: PlaybackRequest) {
-        removeMissingVideoProbe()
-        // Only meaningful when the source is expected to have video.
-        guard request.sourceMetadata?.video != nil else { return }
-        // Never probe HDR/Dolby Vision — protect the validated AVPlayer HDR path.
-        guard HDRDisplayMode(request.sourceMetadata) == .sdr else { return }
-
-        missingVideoProbeTask = Task { [weak self] in
-            // Let the normal video pipeline settle first. Attaching a second
-            // AVPlayerItemVideoOutput during bring-up forced the decoder down a
-            // pixel-buffer path and delayed the first moving frames.
-            var startupAdvance: Double = 0
-            var startupLast = Double.nan
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                guard !Task.isCancelled, let self, let player = self.player,
-                      player.currentItem === item else { return }
-                guard player.timeControlStatus == .playing else { continue }
-                let now = player.currentTime().seconds
-                if now.isFinite, startupLast.isFinite, now > startupLast {
-                    startupAdvance += now - startupLast
-                }
-                if now.isFinite { startupLast = now }
-                if startupAdvance >= 2 { break }
-            }
-
-            guard !Task.isCancelled, let self, let player = self.player,
-                  player.currentItem === item else { return }
-
-            let output = AVPlayerItemVideoOutput(outputSettings: nil)
-            item.add(output)
-            self.missingVideoProbe = (item, output)
-
-            // Require several seconds of *advancing* playback with no video frame
-            // before declaring the video undecodable.
-            let requiredAdvance: Double = 4
-            var advanced: Double = 0
-            var lastSeconds = Double.nan
-
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                guard !Task.isCancelled, let player = self.player,
-                      player.currentItem === item else { return }
-
-                // A decoded frame appeared → video is fine; drop the probe.
-                if output.hasNewPixelBuffer(forItemTime: player.currentTime()) {
-                    self.removeMissingVideoProbe()
-                    return
-                }
-
-                // Only accrue progress while genuinely playing (ignore pause/seek/
-                // buffering), so the threshold reflects real played-through time.
-                guard player.timeControlStatus == .playing else { continue }
-                let now = player.currentTime().seconds
-                if now.isFinite, lastSeconds.isFinite, now > lastSeconds {
-                    advanced += now - lastSeconds
-                }
-                if now.isFinite { lastSeconds = now }
-
-                if advanced >= requiredAdvance {
-                    self.removeMissingVideoProbe()
-                    PlozzLog.playback.info("AVPlayer rendered no video after \(Int(requiredAdvance))s of audio; swapping to the on-device engine")
-                    self.onFailure?(.invalidResponse)
-                    return
-                }
-            }
-        }
-    }
-
-    private func removeMissingVideoProbe() {
-        missingVideoProbeTask?.cancel()
-        missingVideoProbeTask = nil
-        if let missingVideoProbe {
-            missingVideoProbe.item.remove(missingVideoProbe.output)
-        }
-        missingVideoProbe = nil
-    }
-
     /// Observes the natural end of `item` so the owner can react (e.g. dismiss a
     /// finished playback). `didPlayToEndTimeNotification` fires only on a clean
     /// playthrough — never on a user-initiated stop or a failure — so it's a safe
@@ -1038,7 +942,6 @@ public final class NativeVideoEngine: VideoEngine {
         lifecycleDiagnostics = nil
         fallbackMonitorTask?.cancel()
         fallbackMonitorTask = nil
-        removeMissingVideoProbe()
         formatInspectTask?.cancel()
         formatInspectTask = nil
         convertedVideoFormat = nil
@@ -1095,23 +998,33 @@ public final class NativeVideoEngine: VideoEngine {
         activePictureSeeks += 1
         let target = seekTarget(seconds, item: item)
         let time = CMTime(seconds: target, preferredTimescale: 600)
-        // Swiftfin uses a zero-tolerance startup seek. Keep the wider landing
-        // check so AVPlayer's exact frame decode does not look like a failure.
-        let seekToleranceSeconds: TimeInterval
+        // Startup resume does not need a frame-exact landing. Allowing the seek
+        // to settle on the nearest keyframe at or before the target avoids the
+        // decoder catch-up that made time-to-first-frame vary by seconds.
+        let isConverted = request?.isManifestStream == true || request?.isTranscoding == true
+        let toleranceBeforeSeconds: TimeInterval
+        let toleranceAfterSeconds: TimeInterval
+        let landingTolerance: TimeInterval
         if kind == .fast {
-            seekToleranceSeconds = 5
-        } else if request?.isManifestStream == true || request?.isTranscoding == true {
-            seekToleranceSeconds = 1
+            toleranceBeforeSeconds = 5
+            toleranceAfterSeconds = 5
+            landingTolerance = 5
+        } else if isConverted {
+            toleranceBeforeSeconds = 1
+            toleranceAfterSeconds = 1
+            landingTolerance = 1
         } else {
-            seekToleranceSeconds = 0
+            toleranceBeforeSeconds = 5
+            toleranceAfterSeconds = 0
+            landingTolerance = 6
         }
-        let landingTolerance: TimeInterval = kind == .fast ? 5 : 1
-        let tolerance = CMTime(seconds: seekToleranceSeconds, preferredTimescale: 600)
+        let toleranceBefore = CMTime(seconds: toleranceBeforeSeconds, preferredTimescale: 600)
+        let toleranceAfter = CMTime(seconds: toleranceAfterSeconds, preferredTimescale: 600)
         let generation = loadGeneration
         HandoffDiagnostics.emit(
-            "native RESUME_SEEK_BEGIN generation=\(loadGeneration) target=\(String(format: "%.2f", target)) tolerance=\(String(format: "%.2f", seekToleranceSeconds)) status=\(item.status.rawValue)"
+            "native RESUME_SEEK_BEGIN generation=\(loadGeneration) target=\(String(format: "%.2f", target)) before=\(String(format: "%.2f", toleranceBeforeSeconds)) after=\(String(format: "%.2f", toleranceAfterSeconds)) status=\(item.status.rawValue)"
         )
-        player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self, weak player] finished in
+        player.seek(to: time, toleranceBefore: toleranceBefore, toleranceAfter: toleranceAfter) { [weak self, weak player] finished in
             Task { @MainActor in
                 if let self, let player, self.loadGeneration == generation, self.player === player {
                     self.activePictureSeeks -= 1
@@ -1165,12 +1078,16 @@ public final class NativeVideoEngine: VideoEngine {
         }
         let target = seekTarget(seconds, item: player.currentItem)
         let time = CMTime(seconds: target, preferredTimescale: 600)
-        // `.fast` widens the tolerance so AVPlayer can snap to the nearest
-        // available keyframe and return immediately — the right behaviour for
-        // intermediate seeks in a rapid-skip burst that will be superseded by a
-        // later, exact seek. `.exact` keeps a tight 1s tolerance: exact (.zero)
-        // seeks can stall or fail on transcoded HLS, so 1s is the sweet spot.
-        let toleranceSeconds: Double = kind == .fast ? 5 : 1
+        // Ordinary direct files use the same zero tolerance as Swiftfin: keyframe
+        // snapping makes the decoder catch up after the seek and drops a burst
+        // of frames, which reads as the picture shifting. HLS/transcodes keep
+        // the generous tolerances because exact zero seeks can stall there.
+        let toleranceSeconds: Double
+        if request?.isManifestStream == true || request?.isTranscoding == true {
+            toleranceSeconds = kind == .fast ? 5 : 1
+        } else {
+            toleranceSeconds = 0
+        }
         let tolerance = CMTime(seconds: toleranceSeconds, preferredTimescale: 600)
         if PlaybackTrace.enabled {
             let (lo, hi) = seekableBounds(item: player.currentItem)

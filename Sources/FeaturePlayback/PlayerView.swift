@@ -31,7 +31,9 @@ public struct PlayerLoadingOverlay: View {
                 // visible under the spinner: an AVPlayer clock can start on
                 // audio a moment before video motion, and blacking that window
                 // out made the viewer hear sound over a black screen.
-                if viewModel == nil || viewModel?.controls.videoLayout.isReady != true {
+                if viewModel == nil
+                    || viewModel?.controls.videoLayout.isReady != true
+                    || viewModel?.coversPlayerForStartup == true {
                     Color.black.ignoresSafeArea()
                 }
                 Group {
@@ -413,8 +415,15 @@ public struct PlayerView: View {
 
     @ViewBuilder
     private var ordinaryPhaseContent: some View {
-        switch viewModel.phase {
-        case .loading:
+        if case .failed = viewModel.phase {
+            playbackFailureContent
+        } else if viewModel.phase == .ready || viewModel.isPlayerHostPresented {
+            // Once the real engine has a prepared item, mount the custom host
+            // while the engine is still paused. The same branch survives the
+            // phase change to ready, so the AVPlayerLayer never moves during
+            // the first moving frames.
+            readyPlayerContainer
+        } else {
             // Black backdrop that hosts the (not-yet-presenting) engine
             // surface. The bring-up spinner is a top-level overlay
             // (`showBringUpSpinner`) so it spans this and the `.ready`-but-
@@ -423,31 +432,30 @@ public struct PlayerView: View {
                 engine: viewModel.videoEngine, zoom: viewModel.controls.videoZoom.settings,
                 fitsInsideSafeArea: fitsVideoInsideSafeArea
             )
-                .id(viewModel.engineToken)
-                .ignoresSafeArea()
+            .id(viewModel.engineToken)
+            .ignoresSafeArea()
+        }
+    }
 
-        case .ready:
-            readyPlayerContainer
-
-        case .failed:
-            VStack(spacing: 24) {
-                StreamingPlaybackFailureView(
-                    message: viewModel.playbackFailureReport?.message
-                        ?? viewModel.streamingQualityError?.userMessage
-                        ?? StreamingPlaybackFailure(kind: .unknown).userMessage,
-                    report: viewModel.playbackFailureReport,
-                    showsForcedTranscodingHint: viewModel.showsForcedTranscodingFailureHint,
-                    onRetry: { viewModel.retryPlayback() },
-                    onDismiss: { dismissPlayer() }
-                )
-                if viewModel.hasDiscVideos {
-                    Button("Disc videos") { viewModel.showsDiscVideos = true }
-                        .contextMenu {
-                            if viewModel.isSelectedDiscVideo {
-                                Button("Play video") { viewModel.playVideoWithoutMenus() }
-                            }
+    @ViewBuilder
+    private var playbackFailureContent: some View {
+        VStack(spacing: 24) {
+            StreamingPlaybackFailureView(
+                message: viewModel.playbackFailureReport?.message
+                    ?? viewModel.streamingQualityError?.userMessage
+                    ?? StreamingPlaybackFailure(kind: .unknown).userMessage,
+                report: viewModel.playbackFailureReport,
+                showsForcedTranscodingHint: viewModel.showsForcedTranscodingFailureHint,
+                onRetry: { viewModel.retryPlayback() },
+                onDismiss: { dismissPlayer() }
+            )
+            if viewModel.hasDiscVideos {
+                Button("Disc videos") { viewModel.showsDiscVideos = true }
+                    .contextMenu {
+                        if viewModel.isSelectedDiscVideo {
+                            Button("Play video") { viewModel.playVideoWithoutMenus() }
                         }
-                }
+                    }
             }
         }
     }

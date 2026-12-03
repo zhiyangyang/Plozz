@@ -74,7 +74,7 @@ final class SeekScrubCoordinator {
     init(
         host: SeekScrubCoordinatorHost,
         controls: PlayerControlsModel,
-        commitDebounce: UInt64 = 200_000_000 // 200ms
+        commitDebounce: UInt64 = 0 // Commit immediately; in-flight drains coalesce bursts.
     ) {
         self.host = host
         self.controls = controls
