@@ -272,6 +272,10 @@ public struct PlozziOSRootView: View {
                 systemColorScheme: systemColorScheme
             )
         }
+        .task {
+            // Cache/index/share warmups no longer delay the first Home frame.
+            appModel.startDeferredLaunchWarmups()
+        }
         .task(id: releaseNotesStartupReady) {
             if releaseNotesStartupReady {
                 releaseNotes.prepareForStartup()

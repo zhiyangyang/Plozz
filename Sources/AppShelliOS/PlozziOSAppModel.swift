@@ -412,6 +412,11 @@ final class PlozziOSAppModel {
 
     var accountError: String?
 
+    /// Identity/index and share warmups start after Home's first frame. They
+    /// are cache work, not admission or playback state, and their disk setup
+    /// was the largest remaining block in `init` on a cold launch.
+    @ObservationIgnored private var deferredLaunchWarmupsStarted = false
+
     init(
         appAdmissionStore: any AppAdmissionStoring = AppAdmissionStore(),
         accountStore suppliedAccountStore: AccountStore? = nil,
@@ -481,6 +486,20 @@ final class PlozziOSAppModel {
             defaultActiveAccountIDs: accountStore.activeAccountIDs()
         )
         boot("profiles")
+        // Start decoding the Home snapshot as soon as the active profile's
+        // namespace is known, instead of after every account/Plex/share warmup.
+        // HomeViewModel can then take the memoized snapshot without reading the
+        // cache file on the main thread. Keep this before the remaining setup so
+        // decode overlaps it.
+        if !offline {
+            let namespace = profiles.activeNamespace
+            Task.detached(priority: .utility) {
+                await HomeContentPrewarmer.shared.prepare {
+                    HomeContentStore(namespace: namespace)
+                }
+            }
+        }
+        boot("homePrewarm")
         let accountsProviders = AccountsProvidersModel(
             accountStore: accountStore,
             registry: registry,
@@ -637,36 +656,40 @@ final class PlozziOSAppModel {
         refreshOfflineProviders()
         boot("accountsLoaded")
         _ = plexHomeUsers.restoreAutomaticSignInAtLaunch()
+        boot("plexRestore")
         // Self-heal any stale server names (shared path with tvOS).
         accountsProviders.refreshServerNames()
+        boot("serverNames")
         if canEnterApp,
            !profiles.firstRunProfileSetupComplete {
             pendingFirstRunStep = .theme
         }
-        if !isOfflineMode { identityIndex.warmIdentityIndex() }
         let scanReporter = shareScanStatus.reporter()
         Task { await mediaShareRuntime.configure(reporter: scanReporter) }
         plexHomeUsers.ensurePlexIdentityForActiveProfile()
+        boot("plexIdentity")
         drainWatchOutbox()
         Task { @MainActor in
             await prepareUniversalWatchlist()
         }
-        prepareMediaAliasLedger()
         observeApplicationScenes()
-        // The tvOS root prewarms this before exposing Home; the iOS shell learned
-        // to paint the snapshot but kept its first read on the main thread. Decode
-        // the same per-profile snapshot off-main so HomeViewModel.init is a memo
-        // lookup when the tab shell is first built.
-        if !isOfflineMode {
-            let namespace = profiles.activeNamespace
-            Task.detached(priority: .utility) {
-                await HomeContentPrewarmer.shared.prepare {
-                    HomeContentStore(namespace: namespace)
-                }
-            }
-        }
-        mediaShareWorkScope.start()
         boot("END")
+    }
+
+    /// Starts non-admission warmups only after the first Home frame is on
+    /// screen. Profiles, admission, Plex identity and Offline state already ran
+    /// synchronously in `init`; these calls only prepare caches and share work.
+    func startDeferredLaunchWarmups() {
+        guard !deferredLaunchWarmupsStarted else { return }
+        deferredLaunchWarmupsStarted = true
+        let started = DispatchTime.now().uptimeNanoseconds
+        PlozzLog.boot("deferredWarmups START")
+        if !isOfflineMode { identityIndex.warmIdentityIndex() }
+        prepareMediaAliasLedger()
+        mediaShareWorkScope.start()
+        PlozzLog.boot(
+            "deferredWarmups END ms=\(Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)"
+        )
     }
 
     func setOfflineMode(_ enabled: Bool) async {
