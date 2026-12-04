@@ -168,10 +168,16 @@ private struct PlaybackSourceMenuPresentation: ViewModifier {
     let onDismiss: () -> Void
     @Bindable var state: PlaybackSourceMenuState
     @State private var appeared = false
+    @State private var pendingSelection: (() -> Void)?
 
     func body(content: Content) -> some View {
         content
-            .plozzFullScreenCover(isPresented: $state.isPresented, onDismiss: onDismiss) {
+            .plozzFullScreenCover(isPresented: $state.isPresented, onDismiss: {
+                let selection = pendingSelection
+                pendingSelection = nil
+                selection?()
+                onDismiss()
+            }) {
                 iosPresentation
             }
             // Kill the cover's own bottom-up slide: this is a menu anchored to a
@@ -280,18 +286,29 @@ private struct PlaybackSourceMenuPresentation: ViewModifier {
             presentsVersionsInline: presentsVersionsInline,
             actions: state.actions,
             onSelectSource: { id in
-                onSelectSource(id)
-                state.isPresented = false
+                dismissThenPerform { onSelectSource(id) }
             },
             onSelectVersion: { id in
-                onSelectVersion(id)
-                state.isPresented = false
+                dismissThenPerform { onSelectVersion(id) }
             },
             onPerformAction: { id in
-                onPerformAction(id)
-                state.isPresented = false
+                dismissThenPerform { onPerformAction(id) }
             }
         )
+    }
+
+    /// Close the cover before the selection rebuilds the presenting page. The
+    /// detail hero re-renders when the chosen version changes; applying that in
+    /// the same turn as the cover dismissal can leave the transparent cover
+    /// alive over the page, which makes every control (including the library)
+    /// look unclickable.
+    private func dismissThenPerform(_ action: @escaping () -> Void) {
+        // Apply the choice once the cover has actually gone. Rebuilding the
+        // detail hero in the same turn as the dismissal can leave the cover's
+        // transparent window over the page, which makes the library and every
+        // other control behind it unclickable.
+        pendingSelection = action
+        state.isPresented = false
     }
 
     private var panelHeight: CGFloat {
@@ -617,7 +634,7 @@ struct PlaybackSourceMenuPanel: View {
     private var versionRows: some View {
         MediaVersionInventoryContent(versions: versions, loadVersions: loadVersions) { inventory in
             VStack(spacing: 12) {
-                ForEach(inventory.sortedForPicker()) { version in
+                ForEach(inventory.sortedForPicker(preferring: selectedVersionID)) { version in
                     let rowID = "version.\(version.id)"
                     MediaVersionChoiceButton(
                         presentation: .init(version, locale: locale),

@@ -171,7 +171,7 @@ public struct MediaVersionPicker: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     MediaVersionInventoryContent(versions: versions, loadVersions: loadVersions) { inventory in
-                        ForEach(inventory.sortedForPicker()) { version in
+                        ForEach(inventory.sortedForPicker(preferring: selectedVersionID)) { version in
                             MediaVersionChoiceButton(
                                 presentation: .init(version, locale: locale),
                                 isSelected: version.id == selectedVersionID,

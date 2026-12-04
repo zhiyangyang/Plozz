@@ -161,6 +161,35 @@ public struct MediaVersion: Codable, Hashable, Identifiable, Sendable {
         return providerMediaSourceID ?? id
     }
 
+    /// One row per physical file in the version picker. Same-account duplicate
+    /// titles can each contribute the same Emby/Plex file under different source
+    /// ids; the picker should show it once, while copies on different servers
+    /// remain distinct choices.
+    var pickerFileIdentity: String {
+        // Only a bound, server-reported file can be proven to be the same
+        // physical file across same-account duplicate items. Synthetic/unbound
+        // versions keep their own id rather than collapsing on coincidental
+        // filename/fact collisions.
+        guard let account = sourceAccountID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !account.isEmpty else { return "id:\(id)" }
+        let file = (fileName ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        guard !file.isEmpty else { return "id:\(id)" }
+        let edition = (edition ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return [
+            account,
+            edition,
+            file,
+            String(sizeBytes ?? 0),
+            String(height ?? 0),
+            String(bitrate ?? 0),
+            String(Int((duration ?? 0).rounded()))
+        ].joined(separator: "|")
+    }
+
     /// Binds both intrinsic files and synthetic single-file choices to their
     /// physical owner. Numeric Plex media ids are only unique within a server.
     public func qualified(
@@ -607,8 +636,12 @@ public extension Array where Element == MediaVersion {
     /// sort largest-first because they are the clearest scan-friendly proxy for
     /// source quality; unknown sizes follow, ordered by quality. Stable
     /// tiebreaks keep the order independent of insertion/arrival order.
-    func sortedForPicker() -> [MediaVersion] {
-        sorted { lhs, rhs in
+    /// A deterministic display order, with duplicate physical files collapsed
+    /// into one row. `preferring` keeps the selected duplicate's id when the
+    /// same file is present under more than one source id, so its checkmark
+    /// survives the collapse.
+    func sortedForPicker(preferring preferredID: String? = nil) -> [MediaVersion] {
+        deduplicatedForPicker(preferring: preferredID).sorted { lhs, rhs in
             if lhs.isExternalSource != rhs.isExternalSource { return !lhs.isExternalSource }
             let lhsSize = lhs.sizeBytes.flatMap { $0 > 0 ? $0 : nil }
             let rhsSize = rhs.sizeBytes.flatMap { $0 > 0 ? $0 : nil }
@@ -623,5 +656,22 @@ public extension Array where Element == MediaVersion {
             if lhsKey != rhsKey { return lhsKey < rhsKey }
             return lhs.id < rhs.id
         }
+    }
+
+    public func deduplicatedForPicker(preferring preferredID: String? = nil) -> [MediaVersion] {
+        var result: [MediaVersion] = []
+        var indexes: [String: Int] = [:]
+        for version in self {
+            let key = version.pickerFileIdentity
+            guard let index = indexes[key] else {
+                indexes[key] = result.count
+                result.append(version)
+                continue
+            }
+            if version.id == preferredID, result[index].id != preferredID {
+                result[index] = version
+            }
+        }
+        return result
     }
 }

@@ -1150,7 +1150,7 @@ private struct PlozziOSSourceVersionControls: View {
                         .presentationCompactAdaptation(.popover)
                     } else if let selectedVersion {
                         PlozziOSVersionPickerPopover(
-                            versions: versions.sortedForPicker(),
+                            versions: versions.sortedForPicker(preferring: selectedVersionID),
                             selectedVersionID: selectedVersion.id,
                             onSelectVersion: onSelectVersion
                         )
@@ -1215,7 +1215,7 @@ struct PlozziOSVersionPickerPopover: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(versions.sortedForPicker()) { version in
+                ForEach(versions.sortedForPicker(preferring: selectedVersionID)) { version in
                     MediaVersionChoiceButton(
                         presentation: .init(version, locale: locale),
                         isSelected: version.id == selectedVersionID

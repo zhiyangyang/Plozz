@@ -146,13 +146,17 @@ public enum DetailPlaybackSelection {
         preserveServerOrder: Bool = false
     ) -> [MediaVersion] {
         guard let activeAccountID else {
-            return preserveServerOrder ? item.versions : item.versions.sortedForPicker()
+            return preserveServerOrder
+                ? item.versions.deduplicatedForPicker()
+                : item.versions.sortedForPicker()
         }
         var active = sources.filter {
             $0.accountID == activeAccountID && ($0.kind == nil || $0.kind == item.kind)
         }
         guard !active.isEmpty else {
-            return preserveServerOrder ? item.versions : item.versions.sortedForPicker()
+            return preserveServerOrder
+                ? item.versions.deduplicatedForPicker()
+                : item.versions.sortedForPicker()
         }
         if preserveServerOrder {
             // Discovery order must not put another edition ahead of the opened item.
@@ -169,7 +173,9 @@ public enum DetailPlaybackSelection {
             }
         }
         let result = versions.isEmpty ? item.versions : versions
-        return preserveServerOrder ? result : result.sortedForPicker()
+        return preserveServerOrder
+            ? result.deduplicatedForPicker()
+            : result.sortedForPicker()
     }
 
     public static func preferredVersionID(

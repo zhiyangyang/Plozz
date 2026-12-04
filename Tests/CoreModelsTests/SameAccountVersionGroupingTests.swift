@@ -379,6 +379,25 @@ final class SameAccountVersionGroupingTests: XCTestCase {
                        "Higher qualityScore (4K HDR) must sort first")
     }
 
+    func testPickerCollapsesTheSameFileFromDuplicateSiblingItems() {
+        func duplicate(id: String, account: String = jellyAccount) -> MediaVersion {
+            MediaVersion(
+                id: id, fileName: "Hi.Mom.4K.mp4", height: 2160, bitrate: 10_300_000,
+                sizeBytes: 1_200_000_000, sourceItemID: id, sourceAccountID: account
+            )
+        }
+        let primary = duplicate(id: "jf-A")
+        let sibling = duplicate(id: "jf-B")
+        let otherServer = duplicate(id: "other-A", account: "other-account")
+        XCTAssertEqual([primary, sibling].sortedForPicker().count, 1,
+                       "The same file from two same-account items is one choice.")
+        XCTAssertEqual([primary, sibling].sortedForPicker(preferring: sibling.id).first?.id,
+                       sibling.id,
+                       "The selected duplicate keeps its id so the checkmark survives the collapse.")
+        XCTAssertEqual([primary, sibling, otherServer].sortedForPicker().count, 2,
+                       "The same file on a different server remains a separate choice.")
+    }
+
     func testSortedForPickerTiebreaksOnSizeThenStableID() {
         // Two versions with identical resolution/HDR/bitrate must still get a
         // deterministic order — fall back to size, then the stable
