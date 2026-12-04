@@ -46,6 +46,40 @@ final class DetailPlaybackSelectionTests: XCTestCase {
         XCTAssertEqual(picked.playItem.selectedVersionID, "file-small")
     }
 
+    func testBestResolutionAndBitrateModesChooseTheExpectedFile() {
+        var item = selectionItem()
+        item.versions = [
+            MediaVersion(id: "uhd", fileName: "Movie.2160p.mkv", height: 2160,
+                         bitrate: 10_000_000, sizeBytes: 20_000_000_000),
+            MediaVersion(id: "high-bitrate", fileName: "Movie.1080p.mkv", height: 1080,
+                         bitrate: 30_000_000, sizeBytes: 30_000_000_000)
+        ]
+        let source = selectionSource(item, account: "plex", id: "10")
+        let sources = [source]
+        let versions = DetailPlaybackSelection.versions(
+            for: item, sources: sources, activeAccountID: "plex"
+        )
+        let uhdID = versions.first { $0.height == 2160 }?.id
+        let highBitrateID = versions.first { $0.height == 1080 }?.id
+        let preferences = SelectionPreferences()
+
+        XCTAssertEqual(DetailPlaybackSelection.preferredVersionID(
+            for: item, versions: versions, versionOverride: nil,
+            preferences: preferences, capabilities: .detected(),
+            mode: .bestResolution, sources: sources
+        ), uhdID)
+        XCTAssertEqual(DetailPlaybackSelection.preferredVersionID(
+            for: item, versions: versions, versionOverride: nil,
+            preferences: preferences, capabilities: .detected(),
+            mode: .bestBitrate, sources: sources
+        ), highBitrateID)
+        XCTAssertEqual(DetailPlaybackSelection.preferredVersionID(
+            for: item, versions: versions, versionOverride: highBitrateID,
+            preferences: preferences, capabilities: .detected(),
+            mode: .bestResolution, sources: sources
+        ), highBitrateID, "An explicit detail-page choice wins over the default mode.")
+    }
+
     func testResolutionRecomputesAfterAnUnavailableSourceIsRemoved() {
         let item = selectionItem()
         let primary = selectionSource(item, account: "plex", id: "10")

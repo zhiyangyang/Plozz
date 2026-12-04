@@ -368,7 +368,9 @@ final class PlayerLayoutInteractionTests: XCTestCase {
                 attachMeasurements([state, "Margins: \(leading), \(trailing)", app.debugDescription])
                 let top = options.frame.minY
                 options.tap()
-                let last = app.buttons[live ? "Zoom" : "Version"]
+                XCTAssertFalse(app.buttons["Version"].waitForExistence(timeout: 1),
+                               "Playback must not offer version switching.")
+                let last = app.buttons["Zoom"].exists ? app.buttons["Zoom"] : app.buttons["Playback speed"]
                 XCTAssertTrue(last.waitForExistence(timeout: 3))
                 XCTAssertLessThan(last.frame.maxY, top, "The open menu must not cover the transport row.")
                 app.terminate()
@@ -407,12 +409,12 @@ final class PlayerLayoutInteractionTests: XCTestCase {
             add(attachment)
         }
         try frame("Movie landscape closed")
-        let top = more.frame.minY
         more.tap()
         let quality = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quality'")).firstMatch
         XCTAssertTrue(quality.waitForExistence(timeout: 3))
         XCTAssertTrue(quality.label.contains("1080p · 8 Mbps"))
-        XCTAssertLessThan(app.buttons["Version"].frame.maxY, top)
+        XCTAssertFalse(app.buttons["Version"].exists,
+                       "Playback must not offer version switching.")
         try frame("Movie landscape open")
         quality.tap()
         let currentQuality = app.buttons["1080p · 8 Mbps"]

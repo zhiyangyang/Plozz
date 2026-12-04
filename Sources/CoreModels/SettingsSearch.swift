@@ -376,7 +376,7 @@ public enum SettingsSearchCatalog {
         .init("auto-hide-controls", page: .playback, title: "Auto-hide controls",
               keywords: "hide player controls fade keep visible while playing paused"),
         .init("version-selection", page: .playback, title: "Version selection",
-              keywords: "choose select version edition video file quality ask automatically multiple versions"),
+              keywords: "choose select version edition video file resolution bitrate maximum automatically multiple versions"),
         .init("remember-series-version", page: .playback, title: "Remember series version choices",
               keywords: "remember edition file choice episodes"),
         .init("autoplay-next-episode", page: .playback, title: "Autoplay next episode",

@@ -35,19 +35,6 @@ final class VersionPickerPresentationTests: XCTestCase {
         }
     }
 
-    func testPlayerAndSDRSheetsUseTheSameRichVersionFacts() async throws {
-        let item = MediaItem(id: "movie", title: "Movie", kind: .movie, versions: versions)
-        for onlySDR in [false, true] {
-            for width in [320.0, 768.0] {
-                try await assertFacts(
-                    PlozziOSPlayerVersionSheet(item: item, mediaSourceID: "current", onlySDR: onlySDR, onSelect: { _ in }),
-                    width: width, typeSize: .large, name: onlySDR ? "version-player-sdr" : "version-player",
-                    expectedTitle: onlySDR ? "SDR versions" : "Version"
-                )
-            }
-        }
-    }
-
     func testContextMenuPickerUsesTheSameVersionCards() async throws {
         try await assertFacts(
             MediaVersionPicker(versions: versions, selectedVersionID: "remux", onSelect: { _ in }),

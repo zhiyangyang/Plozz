@@ -161,6 +161,17 @@ public struct MediaVersion: Codable, Hashable, Identifiable, Sendable {
         return providerMediaSourceID ?? id
     }
 
+    /// Effective height used by the "best resolution" mode. The real video
+    /// track classification wins over a flattened or guessed item height.
+    var pickerEffectiveHeight: Int {
+        sourceMetadata?.video?.height ?? height ?? 0
+    }
+
+    /// Effective overall bitrate used by the "best bitrate" mode.
+    var pickerEffectiveBitrate: Int {
+        bitrate ?? sourceMetadata?.video?.bitrate ?? 0
+    }
+
     /// One row per physical file in the version picker. Same-account duplicate
     /// titles can each contribute the same Emby/Plex file under different source
     /// ids; the picker should show it once, while copies on different servers
@@ -636,6 +647,46 @@ public extension Array where Element == MediaVersion {
     /// sort largest-first because they are the clearest scan-friendly proxy for
     /// source quality; unknown sizes follow, ordered by quality. Stable
     /// tiebreaks keep the order independent of insertion/arrival order.
+    /// The highest effective resolution, excluding external links. Ties are
+    /// broken by bitrate, file size, then id so the result is deterministic.
+    func bestResolutionSelection() -> MediaVersion? {
+        let candidates = filter { !$0.isExternalSource }
+        let best = candidates.sorted { lhs, rhs in
+            if lhs.pickerEffectiveHeight != rhs.pickerEffectiveHeight {
+                return lhs.pickerEffectiveHeight > rhs.pickerEffectiveHeight
+            }
+            if lhs.pickerEffectiveBitrate != rhs.pickerEffectiveBitrate {
+                return lhs.pickerEffectiveBitrate > rhs.pickerEffectiveBitrate
+            }
+            if (lhs.sizeBytes ?? 0) != (rhs.sizeBytes ?? 0) {
+                return (lhs.sizeBytes ?? 0) > (rhs.sizeBytes ?? 0)
+            }
+            return lhs.id < rhs.id
+        }.first
+        guard let best, best.pickerEffectiveHeight > 0 else { return nil }
+        return best
+    }
+
+    /// The highest effective bitrate, excluding external links. Ties fall back
+    /// to resolution, file size, then id.
+    func bestBitrateSelection() -> MediaVersion? {
+        let candidates = filter { !$0.isExternalSource }
+        let best = candidates.sorted { lhs, rhs in
+            if lhs.pickerEffectiveBitrate != rhs.pickerEffectiveBitrate {
+                return lhs.pickerEffectiveBitrate > rhs.pickerEffectiveBitrate
+            }
+            if lhs.pickerEffectiveHeight != rhs.pickerEffectiveHeight {
+                return lhs.pickerEffectiveHeight > rhs.pickerEffectiveHeight
+            }
+            if (lhs.sizeBytes ?? 0) != (rhs.sizeBytes ?? 0) {
+                return (lhs.sizeBytes ?? 0) > (rhs.sizeBytes ?? 0)
+            }
+            return lhs.id < rhs.id
+        }.first
+        guard let best, best.pickerEffectiveBitrate > 0 else { return nil }
+        return best
+    }
+
     /// A deterministic display order, with duplicate physical files collapsed
     /// into one row. `preferring` keeps the selected duplicate's id when the
     /// same file is present under more than one source id, so its checkmark

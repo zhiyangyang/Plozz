@@ -8,7 +8,8 @@ import ProviderShare
 extension PlozziOSAppModel {
     var detailPlaybackPreparation: DetailPlaybackPreparationEnvironment {
         DetailPlaybackPreparationEnvironment(
-            allowsMultipleVersions: settings.playback.settings.versionSelectionMode == .automatic,
+            allowsMultipleVersions: (settings.playback.settings.versionSelectionMode ?? .automatic)
+                .allowsMultipleVersions,
             scope: { [weak self] accountID in
                 guard let self, self.isActiveProfileAuthorized,
                       let account = self.accountsProviders.resolvedActiveAccounts.first(where: {

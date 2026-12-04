@@ -98,8 +98,7 @@ struct DiscReviewFixture: View {
                fixture.engine.discMenu?.presentsMenu != true {
                 PlozziOSPlayerControlsOverlay(
                     viewModel: fixture.player, keyboardActions: keyboardActions,
-                    hasVersions: false, versionsPresented: false,
-                    onShowVersions: {}, onClose: {},
+                    onClose: {},
                     startsWithControlsVisible: true
                 )
             } else {

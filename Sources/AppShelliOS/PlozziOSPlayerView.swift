@@ -55,7 +55,6 @@ struct PlozziOSPlayerView: View {
     @State private var presentsStreamingQuality = false
     @State private var activeItem: MediaItem?
     @State private var activePlaylist: VideoPlaylistPlaybackContext?
-    @State private var presentsVersions = false
     @State private var announcedSDRPlayer: UUID?
     @State private var playbackStatus = TransientStatusPresenter()
     @State private var versionChoice = PlaybackVersionChoiceModel()
@@ -101,10 +100,7 @@ struct PlozziOSPlayerView: View {
                 onPlayPause: { keyboardActions.playPause?() }
             )
 
-            if versionChoice.prompt != nil {
-                PlaybackVersionChoiceView(model: versionChoice)
-                    .plozzDialogSurface()
-            } else if let viewModel {
+            if let viewModel {
                 PlayerView(
                     viewModel: viewModel,
                     showDiagnostics: appModel.settings.diagnostics.settings.isEnabled,
@@ -121,9 +117,6 @@ struct PlozziOSPlayerView: View {
                     PlozziOSPlayerControlsOverlay(
                         viewModel: viewModel,
                         keyboardActions: keyboardActions,
-                        hasVersions: PlayerVersionSelection.versions(for: versionItem).count > 1,
-                        versionsPresented: presentsVersions,
-                        onShowVersions: { presentsVersions = true },
                         onClose: { dismiss() },
                         diagnostics: diagnosticsSampler,
                         networkSpeed: networkSpeed,
@@ -224,9 +217,6 @@ struct PlozziOSPlayerView: View {
                 }
             }
         }
-        .onChange(of: versionChoice.prompt?.id) { _, id in
-            if id != nil { viewModel?.setPaused(true) }
-        }
         .alert("Couldn't load versions", isPresented: $versionChoiceFailed) {
             Button("Close player") { dismiss() }
         } message: {
@@ -234,13 +224,6 @@ struct PlozziOSPlayerView: View {
         }
         .plozzSheet(isPresented: $presentsStreamingQuality) {
             if let viewModel { PlozziOSStreamingQualitySheet(viewModel: viewModel) }
-        }
-        .plozzSheet(isPresented: $presentsVersions) {
-            PlozziOSPlayerVersionSheet(
-                item: versionItem, mediaSourceID: viewModel?.currentMediaSourceID,
-                onlySDR: false,
-                onSelect: switchVersion
-            )
         }
         .onChange(of: viewModel?.showBringUpSpinner) { _, _ in presentSDRNoticeIfReady() }
         .onChange(of: viewModel?.streamingUsesSDRConversion) { _, _ in presentSDRNoticeIfReady() }
@@ -389,24 +372,21 @@ struct PlozziOSPlayerView: View {
 
     private var keyboardCommandsEnabled: Bool {
         keyboardActions.isEnabled && scenePhase == .active
-            && !presentsStreamingQuality && !presentsVersions
-            && versionChoice.prompt == nil && !versionChoiceFailed
+            && !presentsStreamingQuality && !versionChoiceFailed
             && viewModel?.controls.diagnosticsEnabled != true
     }
 
     @ViewBuilder private var loadingOverlay: some View {
-        if versionChoice.prompt == nil {
-            PlayerLoadingOverlay(
-                viewModel: viewModel,
-                networkSpeedText: { networkSpeed.formatted },
-                isBuffering: viewModel?.controls.bufferState.isBuffering ?? false
-            )
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: viewModel?.showBringUpSpinner)
-            .animation(
-                reduceMotion ? nil : .easeInOut(duration: 0.2),
-                value: viewModel?.controls.bufferState.isBuffering
-            )
-        }
+        PlayerLoadingOverlay(
+            viewModel: viewModel,
+            networkSpeedText: { networkSpeed.formatted },
+            isBuffering: viewModel?.controls.bufferState.isBuffering ?? false
+        )
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: viewModel?.showBringUpSpinner)
+        .animation(
+            reduceMotion ? nil : .easeInOut(duration: 0.2),
+            value: viewModel?.controls.bufferState.isBuffering
+        )
     }
 
     private var closeButton: some View {
@@ -469,6 +449,7 @@ struct PlozziOSPlayerView: View {
                 in: model.accountsProviders.resolvedActiveAccounts,
                 identitySources: { snapshot.sourceRefs(for: $0) }
             ),
+            allowsPrompt: false,
             isCurrent: { isPresented && model.isCurrentPlaybackSession(session) }
         )
         try Task.checkCancellation()
@@ -503,44 +484,12 @@ struct PlozziOSPlayerView: View {
         return connection
     }
 
-private var versionItem: MediaItem {
-        PlayerVersionSelection.item(
-            opened: activeItem ?? request.item, resolved: viewModel?.currentPlaybackItem
-        )
-    }
-
     private func presentSDRNoticeIfReady() {
         guard let viewModel, viewModel.phase == .ready, !viewModel.showBringUpSpinner,
               announcedSDRPlayer != playerIdentity,
               viewModel.streamingUsesSDRConversion else { return }
         announcedSDRPlayer = playerIdentity
         playbackStatus.present(icon: "display", text: "Playing in SDR")
-    }
-
-    private func switchVersion(_ id: String) {
-        guard let outgoing = viewModel, handoffTask == nil,
-              let incomingItem = PlayerVersionSelection.selecting(id, in: versionItem) else { return }
-        let continuation = outgoing.continuationForVersionChange()
-        if appModel.versionPreferences.shouldRememberVersion(for: versionItem),
-           let version = PlayerVersionSelection.versions(for: versionItem).first(where: { $0.id == id }) {
-            appModel.versionPreferences.rememberVersion(
-                version, forTitle: DetailPlaybackSelection.versionPreferenceKey(for: versionItem)
-            )
-        }
-        handoffTask = Task { @MainActor in
-            await outgoing.stop()
-            guard !Task.isCancelled, isPresented, isCurrentPlaybackSession else {
-                handoffTask = nil
-                return
-            }
-            let incoming = makeViewModel(
-                item: incomingItem, startPosition: continuation.position, continuation: continuation
-            )
-            activeItem = incomingItem
-            viewModel = incoming
-            playerIdentity = UUID()
-            handoffTask = nil
-        }
     }
 
     private var isCurrentPlaybackSession: Bool {

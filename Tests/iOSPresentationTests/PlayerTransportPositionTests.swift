@@ -109,7 +109,7 @@ final class PlayerTransportPositionTests: XCTestCase {
         )
         let host = UIHostingController(rootView: PlozziOSPlayerControlsOverlay(
             viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
-            hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {},
+            onClose: {},
             startsWithControlsVisible: true
         )
             .environment(\.playerTouchLevelControl, control)
@@ -178,7 +178,7 @@ final class PlayerTransportPositionTests: XCTestCase {
             captions: LiveSubtitleOverlay(model: model.liveSubtitles, controls: model.controls),
             chrome: PlozziOSPlayerControlsOverlay(
                 viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
-                hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {},
+                onClose: {},
                 startsWithControlsVisible: true
             )
         )
@@ -410,7 +410,7 @@ final class PlayerTransportPositionTests: XCTestCase {
         try await assertBottomTransport(
             PlozziOSPlayerControlsOverlay(
                 viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
-                hasVersions: false, versionsPresented: false, onShowVersions: {}, onClose: {},
+                onClose: {},
                 startsWithControlsVisible: true
             ), label: "VOD", bottomFrame: { model.controls.subtitleLayout.frame(for: .centerTransport) },
             timelineFrame: { model.controls.subtitleLayout.frame(for: .timeline) }
@@ -494,7 +494,7 @@ final class PlayerTransportPositionTests: XCTestCase {
                         pictureInPictureAvailable: false, onTogglePictureInPicture: {},
                         onScrubChanged: { _ in }, onScrubEditingChanged: { _ in },
                         onSkipBackward: {}, onPlayPause: {}, onSkipForward: {},
-                        supportsVideoZoom: false, hasVersions: false, menuPresentation: .init(),
+                        supportsVideoZoom: false, menuPresentation: .init(),
                         isCardOpen: .constant(false),
                         onInteraction: {}, availableSize: geometry.size
                     )

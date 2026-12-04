@@ -31,9 +31,6 @@ private struct SkipButtonFramePreference: PreferenceKey {
 struct PlozziOSPlayerControlsOverlay: View {
     let viewModel: PlayerViewModel
     let keyboardActions: PlozziOSPlayerKeyboardActions
-    let hasVersions: Bool
-    let versionsPresented: Bool
-    let onShowVersions: () -> Void
     let onClose: () -> Void
     /// Shared with `PlayerView` so the status strip's stream facts and the
     /// diagnostics row see the same sampler. The top speed itself comes from the
@@ -84,7 +81,6 @@ struct PlozziOSPlayerControlsOverlay: View {
 
     init(
         viewModel: PlayerViewModel, keyboardActions: PlozziOSPlayerKeyboardActions,
-        hasVersions: Bool, versionsPresented: Bool, onShowVersions: @escaping () -> Void,
         onClose: @escaping () -> Void,
         diagnostics: PlaybackDiagnosticsSampler? = nil,
         networkSpeed: DeviceNetworkSpeedMonitor? = nil,
@@ -92,9 +88,6 @@ struct PlozziOSPlayerControlsOverlay: View {
     ) {
         self.viewModel = viewModel
         self.keyboardActions = keyboardActions
-        self.hasVersions = hasVersions
-        self.versionsPresented = versionsPresented
-        self.onShowVersions = onShowVersions
         self.onClose = onClose
         self.diagnostics = diagnostics
         self.networkSpeed = networkSpeed
@@ -241,7 +234,6 @@ struct PlozziOSPlayerControlsOverlay: View {
                             seek(by: viewModel.controls.skipGesture.forwardInterval.seconds)
                         },
                         supportsVideoZoom: supportsVideoZoom,
-                        hasVersions: hasVersions,
                         menuPresentation: menuPresentation,
                         isCardOpen: $isCardOpen,
                         onInteraction: noteInteraction,
@@ -379,9 +371,6 @@ struct PlozziOSPlayerControlsOverlay: View {
         .onChange(of: viewModel.controls.diagnosticsEnabled) { _, enabled in
             if enabled { cancelAutoHide() } else { scheduleAutoHide() }
         }
-        .onChange(of: versionsPresented) { _, presented in
-            if presented { cancelAutoHide() } else { scheduleAutoHide() }
-        }
         .onChange(of: viewModel.showsDiscVideos) { _, presented in
             if presented { cancelAutoHide() } else { noteInteraction() }
         }
@@ -426,7 +415,7 @@ struct PlozziOSPlayerControlsOverlay: View {
         case .speed: presentedSheet = .speed
         case .zoom: presentedSheet = .zoom
         case .quality: presentedSheet = .quality
-        case .versions: onShowVersions()
+        case .versions: break
         case .discMenu: viewModel.videoEngine.discMenu?.openMenu()
         case .discVideos: viewModel.showsDiscVideos = true
         case .playVideo: viewModel.playVideoWithoutMenus()
@@ -452,7 +441,7 @@ struct PlozziOSPlayerControlsOverlay: View {
                 maximumSpeed: viewModel.maximumPlaybackSpeed, video: supportsVideoZoom,
                 quality: viewModel.streamingQualityAvailable ? viewModel.streamingOptions?.quality : nil,
                 qualitySupport: viewModel.streamingQualitySupport,
-                versions: hasVersions, disc: .init(player: viewModel)
+                disc: .init(player: viewModel)
             ),
             presentation: menuPresentation,
             layout: isLandscape ? .separate : .consolidated,
@@ -511,7 +500,7 @@ struct PlozziOSPlayerControlsOverlay: View {
     private var showsUpNext: Bool {
         viewModel.controls.upNextCard.isPresenting && viewModel.controls.upNextCard.info != nil
             && !isCardOpen && !nativeMenuPresented && presentedSheet == nil
-            && !versionsPresented && !isScrubbing && !isPlayingElsewhere
+            && !isScrubbing && !isPlayingElsewhere
     }
 
     private func toggleControls() {
@@ -527,7 +516,7 @@ struct PlozziOSPlayerControlsOverlay: View {
 
     private var keyboardShortcutsEnabled: Bool {
         !isPlayingElsewhere && presentedSheet == nil && !nativeMenuPresented
-            && !versionsPresented && !isCardOpen
+            && !isCardOpen
             // A timeline scrub suppresses shortcuts; the video-area seek drag
             // must keep its own pan recognizer alive while it sets isScrubbing.
             && (!isScrubbing || seekDragBase != nil)
@@ -732,7 +721,6 @@ struct PlozziOSPlayerControlsOverlay: View {
         // took the card away mid-read. It resumes when the card closes.
         guard allowsAutoHide, !viewModel.showsDiscVideos,
               presentedSheet == nil,
-              !versionsPresented,
               !nativeMenuPresented,
               !viewModel.controls.diagnosticsEnabled,
               !isScrubbing,
@@ -952,7 +940,6 @@ struct PlozziOSPlayerTransport<PlaybackControls: View>: View {
     let onPlayPause: () -> Void
     let onSkipForward: () -> Void
     let supportsVideoZoom: Bool
-    let hasVersions: Bool
     let menuPresentation: PlayerMenuPresentation
     @Binding var isCardOpen: Bool
     let onInteraction: () -> Void
@@ -1126,7 +1113,7 @@ struct PlozziOSPlayerTransport<PlaybackControls: View>: View {
                             maximumSpeed: viewModel.maximumPlaybackSpeed, video: supportsVideoZoom,
                             quality: viewModel.streamingQualityAvailable ? viewModel.streamingOptions?.quality : nil,
                             qualitySupport: viewModel.streamingQualitySupport,
-                            versions: hasVersions, disc: .init(player: viewModel)
+                            disc: .init(player: viewModel)
                         ),
                         presentation: menuPresentation,
                         layout: .separate,

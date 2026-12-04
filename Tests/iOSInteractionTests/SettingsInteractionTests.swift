@@ -2106,9 +2106,15 @@ final class SettingsInteractionTests: XCTestCase {
         XCTAssertTrue(help.waitForNonExistence(timeout: 5))
         XCTAssertTrue(picker.label.contains("Choose automatically") || picker.value as? String == "Choose automatically")
         picker.tap()
-        app.buttons["Ask every time"].tap()
+        app.buttons["Maximum resolution"].tap()
         XCTAssertTrue(info.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(picker.label.contains("Ask every time") || picker.value as? String == "Ask every time")
+        XCTAssertTrue(picker.label.contains("Maximum resolution")
+                      || picker.value as? String == "Maximum resolution")
+        picker.tap()
+        app.buttons["Maximum Bitrate"].tap()
+        XCTAssertTrue(info.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(picker.label.contains("Maximum Bitrate")
+                      || picker.value as? String == "Maximum Bitrate")
     }
 
     func testCompactSkipDefaultsShowEffectiveValueAndNativeMenuChoices() {

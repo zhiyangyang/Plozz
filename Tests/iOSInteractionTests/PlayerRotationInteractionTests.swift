@@ -125,39 +125,16 @@ final class PlayerRotationInteractionTests: XCTestCase {
         closePlayer()
     }
 
-    func testVersionChoicesAppearInsideThePlayerWithoutChangingOrientation() {
+    func testPlayerSelectsAVersionWithoutPresentingAChooser() {
         launch("--version-choice-fixture", "--nested-player-presentation")
         app.buttons["Open rotation player"].tap()
-        let ask = app.buttons["version-choice-ask"]
-        XCTAssertTrue(ask.waitForExistence(timeout: 15), app.debugDescription)
-        assertOrientation(landscape: UIDevice.current.userInterfaceIdiom != .pad, player: false)
-        assertStaysLandscape(UIDevice.current.userInterfaceIdiom != .pad)
-        XCTAssertFalse(app.otherElements["rotation-video-surface"].exists)
-        ask.tap()
-        let version = app.buttons["version-choice-rotation-1080"]
-        XCTAssertTrue(version.waitForExistence(timeout: 5), app.debugDescription)
-        assertOrientation(landscape: UIDevice.current.userInterfaceIdiom != .pad, player: false)
-        assertStaysLandscape(UIDevice.current.userInterfaceIdiom != .pad)
-        version.tap()
+        XCTAssertFalse(app.buttons["version-choice-ask"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 25), app.debugDescription)
-        assertOrientation(landscape: UIDevice.current.userInterfaceIdiom != .pad)
-        XCTAssertEqual(app.staticTexts["rotation-selected-version"].label, "rotation-1080")
+        assertOrientation(landscape: UIDevice.current.userInterfaceIdiom != .pad, player: false)
+        assertStaysLandscape(UIDevice.current.userInterfaceIdiom != .pad)
+        let selected = app.staticTexts["rotation-selected-version"].label
+        XCTAssertNotEqual(selected, "none", "Playback must silently choose a version.")
         closePlayer()
-    }
-
-    func testCancellingVersionChoiceClosesThePlayerAndAllowsReopening() {
-        launch("--version-choice-fixture", "--nested-player-presentation")
-        for _ in 0..<2 {
-            app.buttons["Open rotation player"].tap()
-            let cancel = app.buttons["version-choice-cancel"]
-            XCTAssertTrue(cancel.waitForExistence(timeout: 15), app.debugDescription)
-            cancel.tap()
-            XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["Open rotation player"].isHittable)
-            XCTAssertFalse(app.otherElements["rotation-video-surface"].exists)
-            XCTAssertFalse(app.buttons["Close player"].exists)
-            assertOrientation(landscape: false, player: false)
-        }
     }
 
     func testLoadingAndReadyCloseButtonsUseTheSameLeadingPosition() {

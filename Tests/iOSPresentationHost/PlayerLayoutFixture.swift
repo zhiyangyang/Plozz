@@ -9,11 +9,6 @@ import SwiftUI
 struct PlayerLayoutFixture: View {
     fileprivate static let capturesFilm = ProcessInfo.processInfo.arguments.contains("--capture-open-movie")
     private static let populated = ProcessInfo.processInfo.arguments.contains("--populated-player")
-    private static let sample = MediaItem(id: "sample", title: "Big Buck Bunny", kind: .movie, versions: [
-        .init(id: "hd", width: 1920, height: 1080), .init(id: "sd", width: 854, height: 480)
-    ])
-    @State private var showsVersions = false
-    @State private var version = "hd"
     @State private var model: PlayerViewModel
     @State private var timelineSampleIndex = 0
     @State private var scrubStarts = 0
@@ -113,13 +108,9 @@ struct PlayerLayoutFixture: View {
                 }
                 PlozziOSPlayerControlsOverlay(
                     viewModel: model, keyboardActions: PlozziOSPlayerKeyboardActions(),
-                    hasVersions: Self.populated, versionsPresented: showsVersions,
-                    onShowVersions: { showsVersions = true }, onClose: {},
+                    onClose: {},
                     startsWithControlsVisible: true
                 )
-                .plozzSheet(isPresented: $showsVersions) {
-                    PlozziOSPlayerVersionSheet(item: Self.sample, mediaSourceID: version) { version = $0 }
-                }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("player-layout-fixture")
                 .accessibilityValue("scrubbing:\(model.controls.isScrubbing),starts:\(scrubStarts)")

@@ -499,13 +499,10 @@ struct PlaybackDetailView: View {
     var versionSelectionRows: [SettingsSplitRow] {
         [
             SettingsSplitRow(
-                id: "version-selection", title: "Version selection",
-                description: "Ask each time, let Plozz choose, or use the server's first version."
+                id: "version-selection", title: "Version selection"
             ) {
                 PlaybackVersionPreferencePicker(model: playback)
-            }.labeledControl().descriptionAccessory {
-                return nil
-            },
+            }.labeledControl(),
             SettingsSplitRow(
                 id: "remember-series-version", title: "Remember series version choices",
                 description: "Reuse the version type you pick for later episodes. When choosing automatically, use the best available version if that type is missing."

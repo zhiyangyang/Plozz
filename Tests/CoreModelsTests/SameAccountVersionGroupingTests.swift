@@ -359,6 +359,37 @@ final class SameAccountVersionGroupingTests: XCTestCase {
 
     // MARK: Stable picker ordering
 
+    func testBestResolutionAndBitrateModesPreferTheirNamedFact() {
+        let uhd = MediaVersion(
+            id: "uhd", fileName: "Movie.2160p.mkv", height: 2160,
+            bitrate: 10_000_000, sizeBytes: 20_000_000_000
+        )
+        let highBitrate1080 = MediaVersion(
+            id: "high-bitrate", fileName: "Movie.1080p.mkv", height: 1080,
+            bitrate: 30_000_000, sizeBytes: 30_000_000_000
+        )
+        let external = MediaVersion(
+            id: "external", height: 4320, bitrate: 99_000_000, container: "strmlnk",
+            externalLink: try? ExternalMediaLink(
+                contents: Data("https://tv.apple.com/us/movie/example/id".utf8)
+            )
+        )
+        let versions = [highBitrate1080, uhd, external]
+        XCTAssertEqual(versions.bestResolutionSelection()?.id, "uhd")
+        XCTAssertEqual(versions.bestBitrateSelection()?.id, "high-bitrate")
+
+        let uhdTie = MediaVersion(
+            id: "uhd-tie", fileName: "Movie.2160p.B.mkv", height: 2160,
+            bitrate: 20_000_000, sizeBytes: 20_000_000_000
+        )
+        XCTAssertEqual([uhd, uhdTie].bestResolutionSelection()?.id, "uhd-tie",
+                       "Resolution ties fall through to bitrate.")
+        XCTAssertNil([external].bestResolutionSelection())
+        XCTAssertNil([external].bestBitrateSelection())
+        XCTAssertNil([MediaVersion(id: "unknown")].bestResolutionSelection())
+        XCTAssertNil([MediaVersion(id: "unknown")].bestBitrateSelection())
+    }
+
     func testSortedForPickerOrdersByQualityRegardlessOfInsertionOrder() {
         // Simulate the real bug: the 1080p sibling is discovered AFTER the 4K
         // primary, so the raw list is [4K, 1080p]; on second open another

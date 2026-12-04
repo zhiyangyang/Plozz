@@ -70,6 +70,7 @@ public final class PlaybackVersionChoiceModel {
         offlineResolver: (any OfflinePlaybackResolving)? = nil,
         sourceResolver: (@Sendable (MediaItem) async -> CrossServerSourceResolution)? = nil,
         capabilities: MediaCapabilities = .detected(),
+        allowsPrompt: Bool = true,
         isCurrent: @escaping () -> Bool = { true }
     ) async throws -> MediaItem {
         guard owner == nil else {
@@ -138,12 +139,14 @@ public final class PlaybackVersionChoiceModel {
         guard versions.count > 1
                 || (settings.settings.versionSelectionMode == .serverOrder && !versions.isEmpty)
         else { return item }
+        let configuredMode = settings.settings.versionSelectionMode
+        let silentMode = (configuredMode ?? .automatic).resolvedForSilentSelection
         let selectedID = DetailPlaybackSelection.preferredVersionID(
             for: item, versions: versions, versionOverride: nil,
             preferences: preferences, capabilities: capabilities,
-            mode: settings.settings.versionSelectionMode ?? .automatic
+            mode: silentMode
         )
-        if let mode = settings.settings.versionSelectionMode, mode != .askEveryTime {
+        if !allowsPrompt || (configuredMode != nil && configuredMode != .askEveryTime) {
             guard let selectedID,
                   let selected = PlayerVersionSelection.selecting(
                     selectedID, in: item, explicit: item.explicitSourceSelection,

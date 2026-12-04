@@ -214,6 +214,12 @@ public enum DetailPlaybackSelection {
         } else {
             candidates = versions
         }
+        if mode == .bestResolution, let best = candidates.bestResolutionSelection() {
+            return best.id
+        }
+        if mode == .bestBitrate, let best = candidates.bestBitrateSelection() {
+            return best.id
+        }
         if mode == .serverOrder {
             let ordered = Self.versions(
                 for: item, sources: sources ?? item.sources,
