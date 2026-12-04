@@ -214,7 +214,7 @@ struct LibraryDisplaySettingsView: View {
     var body: some View {
         HomeEditorPage(title: library.library.displayName, showsHeader: true) {
             if showsBrowseCardLayout {
-                SettingsSectionGroup {
+                SettingsSectionGroup("Layout") {
                     Picker("Layout", selection: browseCardLayoutSelection) {
                         ForEach(LibraryBrowseCardLayout.allCases, id: \.self) { layout in
                             Text(layout.title).tag(layout)
@@ -222,12 +222,18 @@ struct LibraryDisplaySettingsView: View {
                     }
                     .pickerStyle(.menu)
                     .accessibilityIdentifier("library-card-layout")
+                } footer: {
+                    Text("The Browse tab in every library, plus titles inside collections and playlists.")
+                        .settingsHelperText()
                 }
                 .settingsSearchAnchor("library-card-layout")
             }
             if showsCollectionCovers {
-                SettingsSectionGroup {
+                SettingsSectionGroup("Collection covers") {
                     CollectionCoverLayoutPicker(selection: collectionCoverSelection, title: "Collection covers").settingsSearchAnchor("library-covers")
+                } footer: {
+                    Text("The collection covers, rather than the titles inside them.")
+                        .settingsHelperText()
                 }
                 .accessibilityIdentifier("library-collection-covers")
             }
