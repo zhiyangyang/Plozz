@@ -178,7 +178,7 @@ the commands do not sign, install, upload, or release. Alternatively, run
 [Unsigned IPA](workflows/unsigned-ipa.yml) in your fork with an available
 Xcode 27+ macOS runner; the default `xcode-27` image may be unavailable.
 
-**Unsigned IPAs need signing**, including embedded frameworks. The separate **Plozz Self-build** app omits private metadata/OAuth
+**Unsigned IPAs need signing**, including embedded frameworks. The unsigned **Plozz** build omits private metadata/OAuth
 registrations, crash reporting, iCloud, push, associated domains, shared Top
 Shelf data, and Apple TV household-keychain access. Expect fresh sign-in and local
 settings. Playback and license notices remain intact; packaging does not

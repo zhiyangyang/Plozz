@@ -19,6 +19,9 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+# This fork builds the custom iPad/iPhone identity from docs/custom-build.md.
+# Keep in sync with PlozzCustomization.customBundleID and project.yml.
+APP_BUNDLE_ID = "dev.zhiyangyang.plozz"
 PLATFORMS = {
     "ios": ("PlozziOS", "iOS", "iPhoneOS", "IOS"),
 }
@@ -100,10 +103,10 @@ def build_environment(parent, source, build_number):
         "GIT_CONFIG_PARAMETERS": "'safe.bareRepository=all'",
         "XDG_CONFIG_HOME": str(source / ".empty-config"),
         "PLOZZ_BUILD_NUMBER": build_number,
-        "PLOZZ_ID_SUFFIX": ".selfbuild",
-        "PLOZZ_NAME_SUFFIX": " Self-build",
-        "PLOZZ_PAIRING_SERVICE_TYPE": "_plozz-self._tcp",
-        "PLOZZ_URL_SCHEME": "plozz-selfbuild",
+        "PLOZZ_ID_SUFFIX": "",
+        "PLOZZ_NAME_SUFFIX": "",
+        "PLOZZ_PAIRING_SERVICE_TYPE": "_plozz._tcp",
+        "PLOZZ_URL_SCHEME": "plozzcustom",
         "PLOZZ_IOS_APP_ENTITLEMENTS": "App/PlozziOS/PlozziOS.branded.entitlements",
     })
     return env
@@ -121,8 +124,8 @@ def prepare_public_config(source):
 
 
 def verify_info(info, platform, *, app_version=None):
-    if info.get("CFBundleIdentifier") != "com.thatcube.Plozz.selfbuild":
-        raise ValueError("Unexpected self-build bundle identity")
+    if info.get("CFBundleIdentifier") != APP_BUNDLE_ID:
+        raise ValueError("Unexpected app bundle identity")
     if info.get("CFBundleSupportedPlatforms") != [PLATFORMS[platform][2]]:
         raise ValueError("IPA must contain the selected device platform")
     for key in EMPTY_INFO_KEYS:
@@ -234,7 +237,9 @@ def build(platform, root, env, fds):
     prepare_public_config(source)
     revision = run(["git", "rev-parse", "HEAD"], cwd=root).strip()
     dirty = bool(run(["git", "status", "--porcelain"], cwd=root).strip())
-    build_number = run(["git", "rev-list", "--count", "HEAD"], cwd=root).strip()
+    build_number = run(
+        [sys.executable, str(root / "tools/local-build-number.py")], cwd=root
+    ).strip()
     env = build_environment(env, source, build_number)
     xcode = run(["xcodebuild", "-version"])
     match = re.search(r"^Xcode (\d+)", xcode)
@@ -270,7 +275,8 @@ def build(platform, root, env, fds):
     app = payload / app_path.name
     run(["ditto", str(app_path), str(app)])
     receipt = verify_and_unsign(app, platform, run)
-    ipa = evidence / f"Plozz-{platform}-unsigned.ipa"
+    marketing_version, build_number = receipt["version"]
+    ipa = evidence / f"Plozz-{marketing_version}-{build_number}-unsigned.ipa"
     run(["ditto", "-c", "-k", "--norsrc", "--keepParent", str(payload), str(ipa)])
     with zipfile.ZipFile(ipa) as archive:
         if archive.testzip() is not None or not all(

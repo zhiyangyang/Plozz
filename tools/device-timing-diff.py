@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PRODUCTION_BUNDLE = "com.thatcube.Plozz"
-SELF_BUILD_BUNDLE = "com.thatcube.Plozz.selfbuild"
+SELF_BUILD_BUNDLE = "dev.zhiyangyang.plozz"
 
 LAUNCH_START = re.compile(
     r"PLZBOOT HomeVM\.load START .*accounts=(?P<accounts>\d+) "

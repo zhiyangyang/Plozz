@@ -16,8 +16,8 @@ The app is named and identified from the current git branch:
 
 | branch | app name | bundle id |
 | --- | --- | --- |
-| `thatcube-localization` | Plozz localization | `com.thatcube.Plozz.localization` |
-| `thatcube-new-player` | Plozz new-player | `com.thatcube.Plozz.new-player` |
+| `thatcube-localization` | Plozz localization | `dev.zhiyangyang.plozz.localization` |
+| `thatcube-new-player` | Plozz new-player | `dev.zhiyangyang.plozz.new-player` |
 
 The `thatcube-` prefix is stripped and the rest is slugified (lowercased,
 non-alphanumerics to `-`, capped at 24 characters).

@@ -8,7 +8,7 @@ extension, FocusHost, and tvOS targets are gone. `Package.swift` and
 
 | Item | Value |
 | --- | --- |
-| Display name | `Plozz Custom` |
+| Display name | `Plozz` |
 | Bundle ID | `dev.zhiyangyang.plozz` |
 | Platform | iPad only (`TARGETED_DEVICE_FAMILY = 2`) |
 | Entitlements | `App/PlozziOS/PlozziOS.branded.entitlements` (empty) |
@@ -64,3 +64,8 @@ xcodebuild -project Plozz.xcodeproj -scheme PlozziOS \
 
 `project.yml` and `Package.swift` are the source of truth. Never commit the
 generated Xcode project.
+
+Local builds bake `CFBundleVersion` as `<git commit count>.<per-build sequence>`
+through `tools/local-build-number.py`, so consecutive builds of the same commit
+remain distinguishable. Distribution lanes pass `PLOZZ_BUILD_NUMBER` explicitly
+and do not use the local sequence.

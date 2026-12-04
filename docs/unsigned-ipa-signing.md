@@ -9,7 +9,9 @@ lose. It is the reference for "the re-signed build installs but cannot play".
 
 The build snapshots tracked files, blanks integration keys, builds with
 `CODE_SIGNING_ALLOWED=NO`, and strips the signature from the app and extension
-executables only. It never writes a provisioning profile.
+executables only. It never writes a provisioning profile. The IPA is named
+`Plozz-<Version>-<Build>-unsigned.ipa`; the Build component is the local
+`<git commit count>.<per-build sequence>` identity.
 
 | Item | State in the unsigned IPA |
 | --- | --- |
@@ -31,7 +33,7 @@ The working, Xcode-signed self-build
 claims only:
 
 ```
-application-identifier      = 23M9Z58332.com.thatcube.Plozz.selfbuild
+application-identifier      = 23M9Z58332.dev.zhiyangyang.plozz
 com.apple.developer.team-identifier = 23M9Z58332
 get-task-allow              = true
 ```
@@ -79,11 +81,12 @@ Consequences for this app:
   push notifications and Associated Domains. Those degrade as listed above; the
   viewer's library, playback and progress do not.
 - An **explicit App ID** is only required if you need one of those capabilities.
-  If you use one, its bundle id must be exactly `com.thatcube.Plozz.selfbuild`.
+  If you use one, its bundle id must be exactly `dev.zhiyangyang.plozz`.
 - Do not change the bundle id in the signer. `BGTaskSchedulerPermittedIdentifiers`
   and the external-player callback scheme are baked from it at build time, so a
   rename silently breaks background handoff and callbacks. If a rename is
-  unavoidable, rebuild with `PLOZZ_ID_SUFFIX` instead of editing the plist.
+  unavoidable, rebuild with the intended identity (`PLOZZ_ID_SUFFIX` for an
+  opt-in branded build) instead of editing the plist.
 
 ## Local Network: the capability that does not degrade
 
@@ -109,7 +112,7 @@ separate permission probe.
 If the alert was dismissed, or the grant belongs to the old signature:
 
 1. Settings ▸ Privacy & Security ▸ Local Network.
-2. Enable "Plozz Self-build".
+2. Enable "Plozz".
 3. Retry playback.
 
 
@@ -118,6 +121,7 @@ If the alert was dismissed, or the grant belongs to the old signature:
 ```bash
 tools/build-unsigned-ipa.sh ios
 IP=$(ls -dt .build/unsigned-ipa/ios/run-* | head -1)
+ls "$IP"/Plozz-*-unsigned.ipa
 python3 - "$IP/receipt.json" <<'PY'
 import json, sys
 print(json.load(open(sys.argv[1]))["playbackInfoKeys"])

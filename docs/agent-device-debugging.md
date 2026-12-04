@@ -95,7 +95,7 @@ xcrun devicectl device capture screenshot --device <UDID> --destination /tmp/p.p
 
 ```bash
 xcrun devicectl device process launch --device <UDID> --console \
-  --terminate-existing -e '{"PLZXFAN_STDOUT":"1"}' com.thatcube.Plozz.selfbuild
+  --terminate-existing -e '{"PLZXFAN_STDOUT":"1"}' dev.zhiyangyang.plozz
 ```
 
 `-e` takes a **JSON dictionary**; a bare `KEY=1` corrupts argument parsing
@@ -181,13 +181,13 @@ file request.
 xcrun devicectl device process launch --device <id> --console \
   --terminate-existing \
   -e '{"PLOZZ_SHOTS_NFS_HOST":"localhost","PLZXFAN_STDOUT":"1"}' \
-  com.thatcube.Plozz.selfbuild
+  dev.zhiyangyang.plozz
 ```
 
 The rig polls `Documents/.plozz-shots-request` and writes
 `Documents/.plozz-shots-ack` once the screen has been reached. Move files with
 `devicectl device copy to|from --domain-type appDataContainer
---domain-identifier com.thatcube.Plozz.selfbuild`.
+--domain-identifier dev.zhiyangyang.plozz`.
 
 Requests are `verb?query`: `detail?title=…`, `play?title=…&at=…&pause=1`,
 `tab?name=…`, `rotate?to=landscape`. A `play` title is matched against the

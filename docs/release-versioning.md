@@ -143,8 +143,8 @@ version identity.
 
 Without `PLOZZ_RELEASE_ID`, generation clears the custom release label and keeps
 the latest catalog entry's Apple version. Local builds continue to use the Git
-commit count and dirty-tree suffix and display that Apple version/build, rather
-than claiming to be a newly distributed release.
+commit count plus a per-build sequence suffix and display that Apple version/build,
+rather than claiming to be a newly distributed release.
 
 Local Debug builds can show a short feature name after the number, such as
 **4776.4 wetrakr**, in About and Device & Build. Set it once per worktree in the

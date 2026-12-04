@@ -26,7 +26,7 @@ class UnsignedIPATests(unittest.TestCase):
 
     def info(self, platform="ios"):
         return {
-            "CFBundleIdentifier": "com.thatcube.Plozz.selfbuild",
+            "CFBundleIdentifier": ipa.APP_BUNDLE_ID,
             "CFBundleExecutable": "Plozz",
             "CFBundleSupportedPlatforms": [ipa.PLATFORMS[platform][2]],
             "CFBundleShortVersionString": "1.0", "CFBundleVersion": "123",
@@ -70,7 +70,8 @@ class UnsignedIPATests(unittest.TestCase):
                     "PLOZZ_RELEASE_CHANNEL", "XCODE_XCCONFIG_FILE", "TMDB_BEARER_TOKEN", "GH_TOKEN"]:
             self.assertNotIn(key, env)
         self.assertEqual(env["APPLE_BUILD_LEASE_ID"], "owned")
-        self.assertEqual(env["PLOZZ_ID_SUFFIX"], ".selfbuild")
+        self.assertEqual(env["PLOZZ_ID_SUFFIX"], "")
+        self.assertEqual(env["PLOZZ_NAME_SUFFIX"], "")
         self.assertEqual(env["XDG_CONFIG_HOME"], str(self.root / ".empty-config"))
         self.assertEqual(env["PLOZZ_BUILD_NUMBER"], "123")
 
@@ -208,8 +209,8 @@ class UnsignedIPATests(unittest.TestCase):
                 return "source-revision\n"
             if args[:2] == ["git", "status"]:
                 return " M staged-change\n"
-            if args[:2] == ["git", "rev-list"]:
-                return "123\n"
+            if args[0] == ipa.sys.executable and Path(args[1]).name == "local-build-number.py":
+                return "123.1\n"
             self.assertNotIn("PLOZZ_ENV_FILE", env)
             if args == ["xcodebuild", "-version"]:
                 return "Xcode 27.0\n"
@@ -254,10 +255,12 @@ class UnsignedIPATests(unittest.TestCase):
         self.assertFalse(receipt["signed"])
         self.assertTrue(receipt["workingTreeModified"])
         self.assertEqual(receipt["sourceRevision"], "source-revision")
+        self.assertEqual(receipt["bundleIdentifier"], ipa.APP_BUNDLE_ID)
+        self.assertEqual(receipt["version"], ["1.0", "123"])
         self.assertEqual(len(receipt["ipaSHA256"]), 64)
         self.assertEqual(receipt["playbackInfoKeys"], list(ipa.PLAYBACK_INFO_KEYS))
         self.assertIn("ipa_path=", github_output.read_text())
-        self.assertTrue((evidence / "Plozz-ios-unsigned.ipa").is_file())
+        self.assertTrue((evidence / "Plozz-1.0-123-unsigned.ipa").is_file())
         self.assertNotIn("install", [arg for args in calls for arg in args])
 
 

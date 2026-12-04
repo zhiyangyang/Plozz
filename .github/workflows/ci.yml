@@ -72,6 +72,9 @@ jobs:
       - name: Package storage regression tests
         run: python3 -m unittest discover -s tools/tests -p 'test_package_storage.py'
 
+      - name: Local build number regression tests
+        run: python3 -m unittest discover -s tools/tests -p 'test_local_build_number.py'
+
       - name: Unsigned packaging regression tests
         run: python3 -m unittest discover -s tools/tests -p 'test_unsigned_ipa.py'
 

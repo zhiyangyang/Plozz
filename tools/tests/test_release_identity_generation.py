@@ -21,7 +21,7 @@ class ReleaseIdentityGenerationTests(unittest.TestCase):
                 (root / path).mkdir(parents=True)
             for filename in ["project.yml", "Package.swift", "Package.resolved"]:
                 (root / filename).write_text("fixture\n")
-            for filename in ["generate-project.sh", "release-notes.py"]:
+            for filename in ["generate-project.sh", "release-notes.py", "local-build-number.py"]:
                 shutil.copyfile(ROOT / "tools" / filename, root / "tools" / filename)
             (root / "tools/lib/apple-build-lease.sh").write_text(
                 "acquire_apple_build_shared_lease() { :; }\n"
@@ -74,11 +74,28 @@ EOF
                 env={**environment, "PLOZZ_BUILD_NUMBER": "4000"},
                 cwd=root, capture_output=True, text=True, check=True, timeout=30,
             )
+            project = root / "Plozz.xcodeproj/project.pbxproj"
+
+            # A local bake without an explicit override reserves a fresh sequence
+            # for the same commit, so two builds cannot share a build identity.
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(
+                ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                 "commit", "-qm", "fixture"],
+                cwd=root, check=True,
+            )
+            result = bake()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("CURRENT_PROJECT_VERSION = 1.1;", project.read_text())
+            result = bake()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("CURRENT_PROJECT_VERSION = 1.2;", project.read_text())
+
             selected = dict(PLOZZ_RELEASE_ID="release/045", PLOZZ_BUILD_NUMBER="45",
                             PLOZZ_RELEASE_CHANNEL="testflight")
             result = bake(**selected)
             self.assertEqual(result.returncode, 0, result.stderr)
-            project = root / "Plozz.xcodeproj/project.pbxproj"
             self.assertEqual(project.read_text().count("MARKETING_VERSION = 2026.9.25;"), 2)
             self.assertIn('PLOZZ_RELEASE_VERSION = "2026.9.29";', project.read_text())
             self.assertIn('PLOZZ_RELEASE_ID = "release/045";', project.read_text())

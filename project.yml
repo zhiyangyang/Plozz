@@ -16,10 +16,11 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
     # Build number (CFBundleVersion) fallback. tools/generate-project.sh bakes the
-    # real value into the generated project on every regenerate — from the git
-    # commit count (local/device/simulator builds) or PLOZZ_BUILD_NUMBER (the
-    # fastlane `build` lane passes latest TestFlight build + 1). This literal only
-    # survives if the project is generated with a bare `xcodegen generate`.
+    # real value into the generated project on every regenerate — from
+    # tools/local-build-number.py (<git commit count>.<per-build sequence>) or an
+    # explicit PLOZZ_BUILD_NUMBER (the fastlane `build` lane passes the next
+    # TestFlight build). This literal only survives if the project is generated
+    # with a bare `xcodegen generate`.
     CURRENT_PROJECT_VERSION: 1
     # Marketing version (CFBundleShortVersionString) fallback. Defined once here so
     # the app and Top Shelf extension share the same value (the extension's
@@ -79,7 +80,7 @@ targets:
     info:
       path: App/PlozziOS/Info.plist
       properties:
-        CFBundleDisplayName: Plozz Custom${PLOZZ_NAME_SUFFIX}
+        CFBundleDisplayName: Plozz${PLOZZ_NAME_SUFFIX}
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
