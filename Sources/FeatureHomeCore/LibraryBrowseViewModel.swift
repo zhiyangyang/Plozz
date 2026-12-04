@@ -113,8 +113,27 @@ public final class LibraryBrowseViewModel {
     // Replaced only before the first-page state is published, never during paging.
     @ObservationIgnored private var initialCollectionCovers: [MediaItem]?
 
+    public var browseCardAddress: String {
+        LibraryPresentationSettings.browseCardAddress(
+            accountID: preferenceAccountID, libraryID: containerID
+        )
+    }
+
+    public var browseCardLayout: LibraryBrowseCardLayout {
+        get { presentation.settings.browseCardLayout(at: browseCardAddress) }
+        set { presentation.settings.browseCardLayouts[browseCardAddress] = newValue }
+    }
+
     public var gridStyle: LibrarySection.Style {
-        showsCollectionCoverLayout ? collectionCoverLayout.style(for: initialCollectionCovers ?? []) : .poster
+        if showsCollectionCoverLayout {
+            return collectionCoverLayout.style(for: initialCollectionCovers ?? [])
+        }
+        guard browseScope == .library,
+              contentMode == .titles,
+              [.movie, .series, .video].contains(containerKind) else {
+            return .poster
+        }
+        return browseCardLayout.style
     }
     private var capabilitiesRevision: Int {
         get { queryPresentation.capabilitiesRevision }

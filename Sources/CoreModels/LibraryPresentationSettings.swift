@@ -53,6 +53,7 @@ public struct LibraryPresentationSettings: Codable, Equatable, Sendable {
     public var navigation: LibraryContentLayout
     public var recommendedRows: [String: LibraryContentLayout]
     public var collectionCoverLayouts: [String: CollectionCoverLayout]
+    public var browseCardLayouts: [String: LibraryBrowseCardLayout]
 
     public static let `default` = LibraryPresentationSettings()
 
@@ -61,17 +62,19 @@ public struct LibraryPresentationSettings: Codable, Equatable, Sendable {
         textSize: HeroTextSize = .default,
         navigation: LibraryContentLayout = .init(),
         recommendedRows: [String: LibraryContentLayout] = [:],
-        collectionCoverLayouts: [String: CollectionCoverLayout] = [:]
+        collectionCoverLayouts: [String: CollectionCoverLayout] = [:],
+        browseCardLayouts: [String: LibraryBrowseCardLayout] = [:]
     ) {
         self.logoSize = logoSize
         self.textSize = textSize
         self.navigation = navigation
         self.recommendedRows = recommendedRows
         self.collectionCoverLayouts = collectionCoverLayouts
+        self.browseCardLayouts = browseCardLayouts
     }
 
     private enum CodingKeys: String, CodingKey {
-        case logoSize, textSize, navigation, recommendedRows, collectionCoverLayouts
+        case logoSize, textSize, navigation, recommendedRows, collectionCoverLayouts, browseCardLayouts
     }
 
     public init(from decoder: Decoder) throws {
@@ -85,6 +88,9 @@ public struct LibraryPresentationSettings: Codable, Equatable, Sendable {
             ) ?? [:],
             collectionCoverLayouts: try values.decodeIfPresent(
                 [String: CollectionCoverLayout].self, forKey: .collectionCoverLayouts
+            ) ?? [:],
+            browseCardLayouts: try values.decodeIfPresent(
+                [String: LibraryBrowseCardLayout].self, forKey: .browseCardLayouts
             ) ?? [:]
         )
     }
@@ -101,6 +107,16 @@ public struct LibraryPresentationSettings: Codable, Equatable, Sendable {
 
     public func collectionCoverLayout(at address: String) -> CollectionCoverLayout {
         collectionCoverLayouts[address] ?? .default
+    }
+
+    public static func browseCardAddress(accountID: String, libraryID: String) -> String {
+        LibraryBrowsePreferencesStore.address(
+            accountID: accountID, libraryID: libraryID, mode: "browseCardLayout"
+        )
+    }
+
+    public func browseCardLayout(at address: String) -> LibraryBrowseCardLayout {
+        browseCardLayouts[address] ?? .default
     }
 
     public func visibleModes(supported: [LibraryContentMode]) -> [LibraryContentMode] {

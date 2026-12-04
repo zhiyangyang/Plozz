@@ -174,6 +174,20 @@ struct LibraryDisplaySettingsView: View {
                 && (account.provider as? any CapabilityReporting)?.capabilities.contains(.libraryCollections) == true)
     }
 
+    var showsBrowseCardLayout: Bool {
+        [.movie, .series, .video].contains(library.library.kind)
+    }
+
+    var browseCardLayoutSelection: Binding<LibraryBrowseCardLayout> {
+        let address = LibraryPresentationSettings.browseCardAddress(
+            accountID: library.accountID, libraryID: library.library.id
+        )
+        return Binding(
+            get: { model.settings.browseCardLayout(at: address) },
+            set: { model.settings.browseCardLayouts[address] = $0 }
+        )
+    }
+
     var collectionCoverSelection: Binding<CollectionCoverLayout> {
         let address = LibraryPresentationSettings.collectionCoverAddress(
             accountID: library.accountID, libraryID: library.library.id
@@ -199,6 +213,18 @@ struct LibraryDisplaySettingsView: View {
 
     var body: some View {
         HomeEditorPage(title: library.library.displayName, showsHeader: true) {
+            if showsBrowseCardLayout {
+                SettingsSectionGroup {
+                    Picker("Layout", selection: browseCardLayoutSelection) {
+                        ForEach(LibraryBrowseCardLayout.allCases, id: \.self) { layout in
+                            Text(layout.title).tag(layout)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("library-card-layout")
+                }
+                .settingsSearchAnchor("library-card-layout")
+            }
             if showsCollectionCovers {
                 SettingsSectionGroup {
                     CollectionCoverLayoutPicker(selection: collectionCoverSelection, title: "Collection covers").settingsSearchAnchor("library-covers")

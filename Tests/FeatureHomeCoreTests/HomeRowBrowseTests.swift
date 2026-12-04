@@ -4,6 +4,34 @@ import XCTest
 
 @MainActor
 final class HomeRowBrowseTests: XCTestCase {
+    func testLibraryBrowseGridStyleUsesPerLibraryCardLayout() throws {
+        let suite = "LibraryBrowseCardLayoutTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let presentation = LibraryPresentationSettingsModel(
+            store: LibraryPresentationSettingsStore(defaults: defaults, namespace: suite)
+        )
+        let provider = BrowseFactoryProvider([])
+        let browse = LibraryBrowseViewModel(
+            provider: provider, containerID: "library", containerKind: .movie,
+            sourceAccountID: "account", initialContentMode: .titles,
+            presentation: presentation
+        )
+        XCTAssertEqual(browse.gridStyle, .poster)
+        browse.browseCardLayout = .landscape
+        XCTAssertEqual(browse.gridStyle, .landscape)
+        XCTAssertEqual(
+            presentation.settings.browseCardLayout(at: browse.browseCardAddress), .landscape
+        )
+        let collection = LibraryBrowseViewModel(
+            provider: provider, containerID: "collection", containerKind: .collection,
+            sourceAccountID: "account", presentation: presentation
+        )
+        collection.browseCardLayout = .landscape
+        XCTAssertEqual(collection.gridStyle, .poster,
+                       "Collection libraries keep their separate cover-layout setting.")
+    }
+
     func testContinueWatchingBrowserCuratesWithoutChangingProviderOffsets() async throws {
         var all = (0..<125).map {
             MediaItem(id: "\($0)", title: "Video", kind: .movie, runtime: 600, resumePosition: 2)

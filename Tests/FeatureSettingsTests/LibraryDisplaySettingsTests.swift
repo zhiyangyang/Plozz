@@ -12,6 +12,7 @@ final class LibraryDisplaySettingsTests: XCTestCase {
                 let page = page(kind: .collection, provider: provider, model: model, capable: false)
                 XCTAssertTrue(page.showsCollectionCovers)
                 XCTAssertFalse(page.showsRecommendedRows)
+                XCTAssertFalse(page.showsBrowseCardLayout)
                 XCTAssertEqual(page.collectionCoverSelection.wrappedValue, .auto)
             }
         }
@@ -23,9 +24,28 @@ final class LibraryDisplaySettingsTests: XCTestCase {
                 for capable in [false, true] {
                     let page = page(kind: kind, model: model, capable: capable)
                     XCTAssertEqual(page.showsCollectionCovers, capable && kind != .video)
+                    XCTAssertTrue(page.showsBrowseCardLayout)
                     XCTAssertTrue(page.showsRecommendedRows)
+                    XCTAssertEqual(page.browseCardLayoutSelection.wrappedValue, .poster)
                 }
             }
+        }
+    }
+
+    func testBrowseCardLayoutEditsOnlyThatLibraryAndDefaultsToPoster() throws {
+        try withModel { model in
+            let address = LibraryPresentationSettings.browseCardAddress(
+                accountID: "account", libraryID: "library"
+            )
+            let moviePage = page(kind: .movie, model: model)
+            XCTAssertEqual(moviePage.browseCardLayoutSelection.wrappedValue, .poster)
+            moviePage.browseCardLayoutSelection.wrappedValue = .landscape
+            XCTAssertEqual(model.settings.browseCardLayout(at: address), .landscape)
+            XCTAssertEqual(
+                page(kind: .movie, model: model, libraryID: "other")
+                    .browseCardLayoutSelection.wrappedValue,
+                .poster
+            )
         }
     }
 

@@ -16,6 +16,8 @@ extension SettingsSearchCatalog {
               keywords: "library browse recommended collections playlists presentation layout", platform: .television),
         .init("recommended-text-size", page: .libraries, title: "Text size",
               keywords: "library browse recommended collections playlists presentation layout", platform: .television),
+        .init("library-card-layout", page: .libraries, title: "Layout",
+              keywords: "library browse cards posters landscape grid presentation layout"),
         .init("library-covers", page: .libraries, title: "Collection covers",
               keywords: "library browse recommended collections playlists presentation layout"),
         .init("recommended-row-layout", page: .libraries, title: "Recommended Page Rows",

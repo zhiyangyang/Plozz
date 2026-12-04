@@ -7,6 +7,7 @@ final class LibraryPresentationSettingsTests: XCTestCase {
         XCTAssertEqual(settings, .default)
         XCTAssertEqual(settings.visibleModes(supported: LibraryContentMode.allCases), LibraryContentMode.allCases)
         XCTAssertEqual(settings.logoSize, .default)
+        XCTAssertTrue(settings.browseCardLayouts.isEmpty)
         let rows = [LibrarySection(id: "recent", title: "Recent"), .init(id: "hub", title: "Discovery")]
         XCTAssertEqual(settings.visibleRows(rows, at: "library"), rows)
     }
@@ -60,6 +61,7 @@ final class LibraryPresentationSettingsTests: XCTestCase {
         model.settings.navigation = .init(order: ["titles", "recommended"], hidden: ["collections"])
         model.settings.recommendedRows["library"] = .init(order: ["recent", "hub"], hidden: ["hub"])
         model.settings.collectionCoverLayouts["covers"] = .landscape
+        model.settings.browseCardLayouts["library"] = .landscape
         XCTAssertEqual(LibraryPresentationSettingsStore(defaults: defaults, namespace: "one").load(), model.settings)
         XCTAssertEqual(LibraryPresentationSettingsStore(defaults: defaults, namespace: "two").load(), .default)
         XCTAssertEqual(HeroSettingsStore(defaults: defaults, namespace: "one").load().showcaseLogoSize, .default)
@@ -71,6 +73,17 @@ final class LibraryPresentationSettingsTests: XCTestCase {
         XCTAssertEqual(model.settings.logoSize.rawValue, 10)
         XCTAssertEqual(model.settings.navigation.hidden, ["collections"])
         XCTAssertNotNil(LibraryPresentationSettingsStore(defaults: defaults, namespace: "two").load().recommendedRows["library"])
+    }
+
+    func testBrowseCardLayoutIsLibraryQualifiedAndDefaultsToPoster() {
+        let a = LibraryPresentationSettings.browseCardAddress(accountID: "a:b", libraryID: "c")
+        let b = LibraryPresentationSettings.browseCardAddress(accountID: "a", libraryID: "b:c")
+        XCTAssertNotEqual(a, b)
+        var settings = LibraryPresentationSettings.default
+        XCTAssertEqual(settings.browseCardLayout(at: a), .poster)
+        settings.browseCardLayouts[a] = .landscape
+        XCTAssertEqual(settings.browseCardLayout(at: a), .landscape)
+        XCTAssertEqual(settings.browseCardLayout(at: b), .poster)
     }
 
     func testCollectionCoverOverridesAreGroupQualifiedAndDefaultToAuto() {
